@@ -245,12 +245,19 @@ export function createCloudflareAdminHandler(
     options.maxFailedAttempts ?? DEFAULT_MAX_FAILED_ATTEMPTS;
   const lockoutMs = options.lockoutMs ?? DEFAULT_LOCKOUT_MS;
 
-  const ephemeralSecret = new Uint8Array(32);
-  crypto.getRandomValues(ephemeralSecret);
-
+  let ephemeralSecret: Uint8Array | null = null;
   let claimedHash: StoredPbkdf2Hash | null = null;
   const rateLimits = new Map<string, RateLimitEntry>();
   const revokedSessions = new Map<string, number>();
+
+  const getEphemeralSecret = (): Uint8Array => {
+    if (!ephemeralSecret) {
+      const fresh = new Uint8Array(32);
+      crypto.getRandomValues(fresh);
+      ephemeralSecret = fresh;
+    }
+    return ephemeralSecret;
+  };
 
   const pruneRevoked = () => {
     const currentMs = now();
@@ -290,7 +297,7 @@ export function createCloudflareAdminHandler(
         `${scope}:${envPin}`
       );
     }
-    return ephemeralSecret;
+    return getEphemeralSecret();
   };
 
   const getLockedOutSeconds = (clientKey: string): number => {

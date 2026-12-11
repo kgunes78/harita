@@ -6,6 +6,21 @@ import {
 } from './cloudflareAdminAuth.ts';
 
 describe('Cloudflare Pages Admin Auth Handler (Web Crypto)', () => {
+  it('does not invoke crypto.getRandomValues during top-level handler creation (Cloudflare Workers global scope rule)', () => {
+    const originalGetRandomValues = crypto.getRandomValues.bind(crypto);
+    let calledInGlobalScope = false;
+    (crypto as unknown as { getRandomValues: typeof crypto.getRandomValues }).getRandomValues = ((arr: ArrayBufferView<ArrayBuffer>) => {
+      calledInGlobalScope = true;
+      return originalGetRandomValues(arr);
+    }) as typeof crypto.getRandomValues;
+    try {
+      createCloudflareAdminHandler();
+      assert.equal(calledInGlobalScope, false);
+    } finally {
+      (crypto as unknown as { getRandomValues: typeof crypto.getRandomValues }).getRandomValues = originalGetRandomValues;
+    }
+  });
+
   it('extracts action cleanly from /api/admin/* paths', () => {
     assert.equal(extractCloudflareAdminAction('/api/admin/status'), 'status');
     assert.equal(extractCloudflareAdminAction('/api/admin/login/'), 'login');
