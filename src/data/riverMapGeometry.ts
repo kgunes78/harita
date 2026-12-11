@@ -1,10 +1,11 @@
 import type { RiverGeometry } from "../types/geography";
+import { PUBLISHED_DEFAULT_RIVER_GEOMETRY } from "./publishedDefaults";
 
 export const MAP_IMAGE_SRC = "/src/assets/images/turkiye-dilsiz-akarsular-haritasi.png";
 export const MAP_IMAGE_WIDTH = 2005;
 export const MAP_IMAGE_HEIGHT = 1062;
 
-export const DEFAULT_RIVER_GEOMETRY: Record<string, RiverGeometry> = {
+const BASE_RIVER_GEOMETRY: Record<string, RiverGeometry> = {
   "meric": {
     "pinX": 95,
     "pinY": 174,
@@ -3610,4 +3611,9 @@ export const DEFAULT_RIVER_GEOMETRY: Record<string, RiverGeometry> = {
       ]
     ]
   }
+};
+
+export const DEFAULT_RIVER_GEOMETRY: Record<string, RiverGeometry> = {
+  ...BASE_RIVER_GEOMETRY,
+  ...PUBLISHED_DEFAULT_RIVER_GEOMETRY,
 };

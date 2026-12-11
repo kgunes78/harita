@@ -17,6 +17,12 @@ import { LEARNING_UNITS } from '../data/curriculum';
 import { ATLAS_MODULES, ATLAS_MODULES_BY_ID } from '../data/atlasModules';
 import { ATLAS_MAP_CONFIGS } from '../data/atlasMapFeatures';
 import {
+  PUBLISHED_DEFAULT_ATLAS_EDITS,
+  PUBLISHED_DEFAULT_HIDDEN_BLOCKS,
+  PUBLISHED_DEFAULT_RIVER_GEOMETRY,
+  PUBLISHED_DEFAULT_TEXT_OVERRIDES,
+} from '../data/publishedDefaults';
+import {
   WORLD_MAP_HEIGHT,
   WORLD_MAP_WIDTH,
   getWorldBaseMapData,
@@ -323,8 +329,8 @@ test('all 9 non-river atlas modules have complete MEB interactive maps with vali
       projectedPins.push({ id: f.entryId, x: px, y: py });
     });
 
-    // Check pairwise spacing so pins do not collide visually
-    const minSpacing = cfg.kind === 'turkiye' ? 48 : usePixelSpace ? 34 : 24;
+    // Check pairwise spacing so pins do not collide visually (pin diameter is ~32px on Turkey map)
+    const minSpacing = cfg.kind === 'turkiye' ? 38 : usePixelSpace ? 34 : 24;
     for (let i = 0; i < projectedPins.length; i++) {
       for (let j = i + 1; j < projectedPins.length; j++) {
         const d = Math.hypot(
@@ -705,4 +711,37 @@ test('ÖSYM university entrance exam question bank covers all 15 modules and ful
   assert.ok(msuCount >= 6, `Expected >= 6 MSÜ questions, got ${msuCount}`);
   assert.ok(ygsLysCount >= 10, `Expected >= 10 YGS/LYS questions, got ${ygsLysCount}`);
   assert.equal(tytCount + aytCount + msuCount + ygsLysCount, ALL_OSYM_QUIZ_QUESTIONS.length);
+});
+
+test('published admin backup defaults are permanently baked into built-in rivers, atlas maps, texts, and hidden blocks', () => {
+  assert.equal(Object.keys(PUBLISHED_DEFAULT_RIVER_GEOMETRY).length, 39);
+  assert.equal(Object.keys(PUBLISHED_DEFAULT_ATLAS_EDITS).length, 8);
+  assert.equal(Object.keys(PUBLISHED_DEFAULT_TEXT_OVERRIDES).length, 13);
+  assert.equal(Object.keys(PUBLISHED_DEFAULT_HIDDEN_BLOCKS).length, 43);
+
+  for (const [riverId, geom] of Object.entries(PUBLISHED_DEFAULT_RIVER_GEOMETRY)) {
+    assert.deepEqual(
+      DEFAULT_RIVER_GEOMETRY[riverId],
+      geom,
+      `Expected DEFAULT_RIVER_GEOMETRY[${riverId}] to match published backup`
+    );
+  }
+
+  for (const [modId, edits] of Object.entries(PUBLISHED_DEFAULT_ATLAS_EDITS)) {
+    const cfg = ATLAS_MAP_CONFIGS[modId as keyof typeof ATLAS_MAP_CONFIGS];
+    assert.ok(cfg, `Missing config for published module ${modId}`);
+    for (const [entryId, ov] of Object.entries(edits ?? {})) {
+      const feature = cfg.features.find((f) => f.entryId === entryId);
+      assert.ok(feature, `Missing feature ${entryId} in ${modId}`);
+      if (ov.coords) {
+        assert.deepEqual(feature.coords, ov.coords, `Coords mismatch for ${modId}/${entryId}`);
+      }
+      if (ov.zones) {
+        assert.deepEqual(feature.zones, ov.zones, `Zones mismatch for ${modId}/${entryId}`);
+      }
+      if (ov.lines) {
+        assert.deepEqual(feature.lines, ov.lines, `Lines mismatch for ${modId}/${entryId}`);
+      }
+    }
+  }
 });

@@ -88,6 +88,13 @@ import {
   type ImageOverrideMap,
   type TextOverrideMap,
 } from './utils/textOverrides';
+import {
+  PUBLISHED_DEFAULT_HIDDEN_BLOCKS,
+  PUBLISHED_DEFAULT_TEXT_OVERRIDES,
+  PUBLISHED_DEFAULTS_VERSION,
+} from './data/publishedDefaults';
+
+const PUBLISHED_DEFAULTS_VERSION_STORAGE_KEY = 'co-published-defaults-version';
 
 function isValidAtlasModuleId(value: string | null): value is AtlasModuleId {
   return Boolean(value && value in ATLAS_MODULES_BY_ID);
@@ -164,16 +171,40 @@ export default function App() {
 
   const [textEditMode, setTextEditMode] = useState<boolean>(false);
   const [textOverrides, setTextOverrides] = useState<TextOverrideMap>(() => {
-    if (typeof window === 'undefined') return {};
-    return parseTextOverrides(
-      window.localStorage.getItem(TEXT_OVERRIDES_STORAGE_KEY)
+    if (typeof window === 'undefined') {
+      return { ...PUBLISHED_DEFAULT_TEXT_OVERRIDES };
+    }
+    const raw = window.localStorage.getItem(TEXT_OVERRIDES_STORAGE_KEY);
+    if (raw === null) return { ...PUBLISHED_DEFAULT_TEXT_OVERRIDES };
+    const parsed = parseTextOverrides(raw);
+    const storedVersion = window.localStorage.getItem(
+      PUBLISHED_DEFAULTS_VERSION_STORAGE_KEY
     );
+    if (
+      Object.keys(parsed).length === 0 &&
+      storedVersion !== PUBLISHED_DEFAULTS_VERSION
+    ) {
+      return { ...PUBLISHED_DEFAULT_TEXT_OVERRIDES };
+    }
+    return parsed;
   });
   const [hiddenBlocks, setHiddenBlocks] = useState<HiddenBlockMap>(() => {
-    if (typeof window === 'undefined') return {};
-    return parseHiddenBlocks(
-      window.localStorage.getItem(HIDDEN_BLOCKS_STORAGE_KEY)
+    if (typeof window === 'undefined') {
+      return { ...PUBLISHED_DEFAULT_HIDDEN_BLOCKS };
+    }
+    const raw = window.localStorage.getItem(HIDDEN_BLOCKS_STORAGE_KEY);
+    if (raw === null) return { ...PUBLISHED_DEFAULT_HIDDEN_BLOCKS };
+    const parsed = parseHiddenBlocks(raw);
+    const storedVersion = window.localStorage.getItem(
+      PUBLISHED_DEFAULTS_VERSION_STORAGE_KEY
     );
+    if (
+      Object.keys(parsed).length === 0 &&
+      storedVersion !== PUBLISHED_DEFAULTS_VERSION
+    ) {
+      return { ...PUBLISHED_DEFAULT_HIDDEN_BLOCKS };
+    }
+    return parsed;
   });
   const [imageOverrides, setImageOverrides] = useState<ImageOverrideMap>(() => {
     if (typeof window === 'undefined') return {};
@@ -521,6 +552,17 @@ export default function App() {
       // Ignore storage quota errors
     }
   }, [progress]);
+
+  useEffect(() => {
+    try {
+      window.localStorage.setItem(
+        PUBLISHED_DEFAULTS_VERSION_STORAGE_KEY,
+        PUBLISHED_DEFAULTS_VERSION
+      );
+    } catch {
+      // Ignore storage quota errors
+    }
+  }, []);
 
   useEffect(() => {
     try {

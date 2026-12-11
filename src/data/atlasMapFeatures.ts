@@ -1,8 +1,9 @@
 import type { BuiltInAtlasModuleId, AtlasModuleMapConfig } from '../types/geography';
+import { PUBLISHED_DEFAULT_ATLAS_EDITS } from './publishedDefaults';
 
 type NonRiverAtlasModuleId = Exclude<BuiltInAtlasModuleId, 'turkiye-akarsulari'>;
 
-export const ATLAS_MAP_CONFIGS: Record<NonRiverAtlasModuleId, AtlasModuleMapConfig> = {
+const BASE_ATLAS_MAP_CONFIGS: Record<NonRiverAtlasModuleId, AtlasModuleMapConfig> = {
   'turkiye-golleri': {
     moduleId: 'turkiye-golleri',
     kind: 'turkiye',
@@ -2455,3 +2456,32 @@ export const ATLAS_MAP_CONFIGS: Record<NonRiverAtlasModuleId, AtlasModuleMapConf
     ],
   },
 };
+
+export const ATLAS_MAP_CONFIGS: Record<NonRiverAtlasModuleId, AtlasModuleMapConfig> =
+  Object.fromEntries(
+    (
+      Object.entries(BASE_ATLAS_MAP_CONFIGS) as [
+        NonRiverAtlasModuleId,
+        AtlasModuleMapConfig,
+      ][]
+    ).map(([moduleId, config]) => {
+      const moduleEdits = PUBLISHED_DEFAULT_ATLAS_EDITS[moduleId];
+      if (!moduleEdits) return [moduleId, config];
+      return [
+        moduleId,
+        {
+          ...config,
+          features: config.features.map((feature) => {
+            const ov = moduleEdits[feature.entryId];
+            if (!ov) return feature;
+            return {
+              ...feature,
+              coords: ov.coords ?? feature.coords,
+              zones: ov.zones ?? feature.zones,
+              lines: ov.lines ?? feature.lines,
+            };
+          }),
+        },
+      ];
+    })
+  ) as Record<NonRiverAtlasModuleId, AtlasModuleMapConfig>;
