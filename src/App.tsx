@@ -1,0 +1,1244 @@
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import { Mail } from 'lucide-react';
+import type {
+  AtlasModuleData,
+  AtlasModuleId,
+  AtlasModuleMapConfig,
+  BasinFilter,
+  BasinId,
+  BuiltInAtlasModuleId,
+  GameMode,
+  GameSessionResult,
+  PlatformTab,
+  QuizAttemptResult,
+  RiverGeometry,
+  UserProgress,
+} from './types/geography';
+import {
+  CUSTOM_MAP_STORAGE_KEY,
+  DEFAULT_USER_PROGRESS,
+  STORAGE_KEY,
+  parseCustomGeometry,
+  parseStoredProgress,
+} from './utils/gameEngine';
+import { ATLAS_MODULES, ATLAS_MODULES_BY_ID } from './data/atlasModules';
+import { ATLAS_MAP_CONFIGS } from './data/atlasMapFeatures';
+import { RIVERS } from './data/rivers';
+import {
+  ATLAS_CATALOG_STORAGE_KEY,
+  CUSTOM_MODULES_STORAGE_KEY,
+  EMPTY_ATLAS_MODULE_CATALOG_OVERRIDE,
+  EMPTY_RIVER_CATALOG_OVERRIDES,
+  RIVER_CATALOG_STORAGE_KEY,
+  addAtlasItemToOverrides,
+  buildEffectiveAtlasData,
+  buildEffectiveRivers,
+  createCustomAtlasItemDraft,
+  createCustomModuleRecord,
+  createCustomRiverDraft,
+  deleteAtlasEntryInOverrides,
+  deleteCustomModuleRecord,
+  deleteRiverInOverrides,
+  mergeAllModules,
+  parseAtlasCatalogOverrides,
+  parseCustomModules,
+  parseRiverCatalogOverrides,
+  restoreDeletedAtlasEntriesInOverrides,
+  restoreDeletedRivers,
+  updateAtlasEntryInOverrides,
+  updateCustomModuleRecord,
+  updateRiverInOverrides,
+  type AtlasCatalogOverridesMap,
+  type AtlasEntryMetaPatch,
+  type CustomModuleBaseMapPresetId,
+  type CustomModuleRecord,
+  type RiverCatalogOverrides,
+} from './utils/mapCatalogOverrides';
+import {
+  MobileLandscapeContext,
+  useMobileLandscape,
+} from './hooks/useMobileLandscape';
+import { Navbar } from './components/Navbar';
+import { HomePageView } from './components/HomePageView';
+import { TurkeyHubView } from './components/TurkeyHubView';
+import { WorldHubView } from './components/WorldHubView';
+import { AtlasModuleView } from './components/AtlasModuleView';
+import { LearningPathView } from './components/LearningPathView';
+import { GameArenaView } from './components/GameArenaView';
+import { RiverGuideView } from './components/RiverGuideView';
+import { ExamCenterView } from './components/ExamCenterView';
+import { ProgressView } from './components/ProgressView';
+import { PageTextEditorController } from './components/PageTextEditorController';
+import { AdminPinGate } from './components/AdminPinGate';
+import { AdminPanelView } from './components/AdminPanelView';
+import { ConfettiBurst } from './components/ConfettiBurst';
+import type { AdminPinSource } from './utils/adminServerAuth';
+import { SOUND_STORAGE_KEY, parseStoredSoundEnabled } from './utils/sound';
+import {
+  HIDDEN_BLOCKS_STORAGE_KEY,
+  IMAGE_OVERRIDES_STORAGE_KEY,
+  TEXT_OVERRIDES_STORAGE_KEY,
+  parseHiddenBlocks,
+  parseImageOverrides,
+  parseTextOverrides,
+  serializeHiddenBlocks,
+  serializeImageOverrides,
+  serializeTextOverrides,
+  type HiddenBlockMap,
+  type ImageOverrideMap,
+  type TextOverrideMap,
+} from './utils/textOverrides';
+
+function isValidAtlasModuleId(value: string | null): value is AtlasModuleId {
+  return Boolean(value && value in ATLAS_MODULES_BY_ID);
+}
+
+function resolveInitialModuleId(): AtlasModuleId {
+  if (typeof window === 'undefined') return 'turkiye-golleri';
+  const params = new URLSearchParams(window.location.search);
+  const mod = params.get('module');
+  if (isValidAtlasModuleId(mod) && mod !== 'turkiye-akarsulari') {
+    return mod;
+  }
+  return 'turkiye-golleri';
+}
+
+function resolveInitialTab(): PlatformTab {
+  if (typeof window === 'undefined') return 'anasayfa';
+  const params = new URLSearchParams(window.location.search);
+  if (params.get('autostart') === '1') return 'oyun';
+  const mod = params.get('module');
+  if (isValidAtlasModuleId(mod)) {
+    return mod === 'turkiye-akarsulari' ? 'oyun' : 'atlas';
+  }
+  const tab = params.get('tab');
+  if (
+    tab === 'anasayfa' ||
+    tab === 'turkiye' ||
+    tab === 'dunya' ||
+    tab === 'ogrenme' ||
+    tab === 'oyun' ||
+    tab === 'rehber' ||
+    tab === 'sinav' ||
+    tab === 'ilerleme' ||
+    tab === 'atlas' ||
+    tab === 'admin'
+  ) {
+    return tab;
+  }
+  return 'anasayfa';
+}
+
+export default function App() {
+  const mobileLandscape = useMobileLandscape();
+  const shellRef = useRef<HTMLDivElement | null>(null);
+
+  const [activeTab, setActiveTab] = useState<PlatformTab>(resolveInitialTab);
+  const [activeAtlasModuleId, setActiveAtlasModuleId] = useState<AtlasModuleId>(
+    resolveInitialModuleId
+  );
+  const [gameBasin, setGameBasin] = useState<BasinFilter>('tumu');
+  const [gameMode, setGameMode] = useState<GameMode>('eslestirme');
+  const [atlasInitialMode, setAtlasInitialMode] = useState<GameMode>('eslestirme');
+  const [exploreRiverId, setExploreRiverId] = useState<string | null>(null);
+  const [practiceRiverIds, setPracticeRiverIds] = useState<string[] | null>(null);
+  const [gameResetSignal, setGameResetSignal] = useState(0);
+
+  // Admin session token is held strictly in React memory (never persisted to web storage)
+  const [adminToken, setAdminToken] = useState<string | null>(null);
+  const [adminPinSource, setAdminPinSource] = useState<AdminPinSource>('unconfigured');
+  const isAdminAuthenticated = adminToken !== null;
+
+  const scrollAppToTop = useCallback(() => {
+    if (mobileLandscape.isAutoRotatedLandscape && shellRef.current) {
+      shellRef.current.scrollTo({ top: 0, behavior: 'smooth' });
+    } else if (typeof window !== 'undefined') {
+      window.scrollTo({ top: 0, behavior: 'smooth' });
+    }
+  }, [mobileLandscape.isAutoRotatedLandscape]);
+
+  const [darkMode, setDarkMode] = useState<boolean>(() => {
+    if (typeof window === 'undefined') return false;
+    return window.localStorage.getItem('turkiye-akarsu-theme') === 'dark';
+  });
+
+  const [textEditMode, setTextEditMode] = useState<boolean>(false);
+  const [textOverrides, setTextOverrides] = useState<TextOverrideMap>(() => {
+    if (typeof window === 'undefined') return {};
+    return parseTextOverrides(
+      window.localStorage.getItem(TEXT_OVERRIDES_STORAGE_KEY)
+    );
+  });
+  const [hiddenBlocks, setHiddenBlocks] = useState<HiddenBlockMap>(() => {
+    if (typeof window === 'undefined') return {};
+    return parseHiddenBlocks(
+      window.localStorage.getItem(HIDDEN_BLOCKS_STORAGE_KEY)
+    );
+  });
+  const [imageOverrides, setImageOverrides] = useState<ImageOverrideMap>(() => {
+    if (typeof window === 'undefined') return {};
+    return parseImageOverrides(
+      window.localStorage.getItem(IMAGE_OVERRIDES_STORAGE_KEY)
+    );
+  });
+
+  const [soundEnabled, setSoundEnabled] = useState<boolean>(() => {
+    if (typeof window === 'undefined') return true;
+    return parseStoredSoundEnabled(window.localStorage.getItem(SOUND_STORAGE_KEY));
+  });
+  const [confettiBurstKey, setConfettiBurstKey] = useState<number>(0);
+
+  const triggerPerfectCelebration = useCallback(() => {
+    setConfettiBurstKey((k) => k + 1);
+  }, []);
+
+  useEffect(() => {
+    try {
+      window.localStorage.setItem(SOUND_STORAGE_KEY, String(soundEnabled));
+    } catch {
+      // Ignore storage quota errors
+    }
+  }, [soundEnabled]);
+
+  const [progress, setProgress] = useState<UserProgress>(() => {
+    if (typeof window === 'undefined') return DEFAULT_USER_PROGRESS;
+    return parseStoredProgress(window.localStorage.getItem(STORAGE_KEY));
+  });
+
+  // Persistent custom map geometry + explicit Save Changes ("Düzenlemeyi Kaydet") + undo stack
+  const [savedGeometry, setSavedGeometry] = useState<
+    Record<string, RiverGeometry>
+  >(() => {
+    if (typeof window === 'undefined') return {};
+    return parseCustomGeometry(
+      window.localStorage.getItem(CUSTOM_MAP_STORAGE_KEY)
+    );
+  });
+  const [customGeometry, setCustomGeometry] = useState<
+    Record<string, RiverGeometry>
+  >(savedGeometry);
+  const [geometryUndoStack, setGeometryUndoStack] = useState<
+    Record<string, RiverGeometry>[]
+  >([]);
+
+  const hasUnsavedGeometry =
+    JSON.stringify(customGeometry) !== JSON.stringify(savedGeometry);
+
+  // Persistent custom rivers, custom atlas features, and custom user-created modules
+  const [riverCatalogOverrides, setRiverCatalogOverrides] =
+    useState<RiverCatalogOverrides>(() => {
+      if (typeof window === 'undefined') return EMPTY_RIVER_CATALOG_OVERRIDES;
+      return parseRiverCatalogOverrides(
+        window.localStorage.getItem(RIVER_CATALOG_STORAGE_KEY)
+      );
+    });
+
+  const [atlasCatalogOverrides, setAtlasCatalogOverrides] =
+    useState<AtlasCatalogOverridesMap>(() => {
+      if (typeof window === 'undefined') return {};
+      return parseAtlasCatalogOverrides(
+        window.localStorage.getItem(ATLAS_CATALOG_STORAGE_KEY)
+      );
+    });
+
+  const [customModules, setCustomModules] = useState<CustomModuleRecord[]>(() => {
+    if (typeof window === 'undefined') return [];
+    return parseCustomModules(
+      window.localStorage.getItem(CUSTOM_MODULES_STORAGE_KEY)
+    );
+  });
+
+  useEffect(() => {
+    try {
+      window.localStorage.setItem(
+        RIVER_CATALOG_STORAGE_KEY,
+        JSON.stringify(riverCatalogOverrides)
+      );
+    } catch {
+      // Ignore storage quota errors
+    }
+  }, [riverCatalogOverrides]);
+
+  useEffect(() => {
+    try {
+      window.localStorage.setItem(
+        ATLAS_CATALOG_STORAGE_KEY,
+        JSON.stringify(atlasCatalogOverrides)
+      );
+    } catch {
+      // Ignore storage quota errors
+    }
+  }, [atlasCatalogOverrides]);
+
+  useEffect(() => {
+    try {
+      window.localStorage.setItem(
+        CUSTOM_MODULES_STORAGE_KEY,
+        JSON.stringify(customModules)
+      );
+    } catch {
+      // Ignore storage quota errors
+    }
+  }, [customModules]);
+
+  const effectiveRivers = useMemo(
+    () => buildEffectiveRivers(RIVERS, riverCatalogOverrides),
+    [riverCatalogOverrides]
+  );
+
+  const allModules = useMemo(
+    () =>
+      mergeAllModules(
+        ATLAS_MODULES,
+        customModules,
+        atlasCatalogOverrides,
+        effectiveRivers.length
+      ),
+    [customModules, atlasCatalogOverrides, effectiveRivers.length]
+  );
+
+  const allModulesById = useMemo(() => {
+    const map: Record<string, AtlasModuleData> = {};
+    for (const mod of allModules) {
+      map[mod.id] = mod;
+    }
+    return map;
+  }, [allModules]);
+
+  const customMapConfigsById = useMemo(() => {
+    const map: Record<string, AtlasModuleMapConfig> = {};
+    for (const rec of customModules) {
+      map[rec.module.id] = rec.mapConfig;
+    }
+    return map;
+  }, [customModules]);
+
+  // River CRUD handlers
+  const handleAddRiver = useCallback(
+    (params: { name: string; basin: BasinId; regionSummary?: string }): string | null => {
+      const trimmed = params.name.trim();
+      if (!trimmed) return null;
+      const existingIds = [
+        ...RIVERS.map((r) => r.id),
+        ...riverCatalogOverrides.added.map((r) => r.id),
+      ];
+      const { river, geometry } = createCustomRiverDraft({
+        name: trimmed,
+        basin: params.basin,
+        regionSummary: params.regionSummary,
+        existingIds,
+        existingCount: effectiveRivers.length,
+      });
+      setRiverCatalogOverrides((prev) => ({
+        ...prev,
+        added: [...prev.added, river],
+      }));
+      setCustomGeometry((prev) => {
+        const next = { ...prev, [river.id]: geometry };
+        try {
+          window.localStorage.setItem(CUSTOM_MAP_STORAGE_KEY, JSON.stringify(next));
+        } catch {
+          // Ignore storage quota errors
+        }
+        return next;
+      });
+      setSavedGeometry((prev) => ({ ...prev, [river.id]: geometry }));
+      return river.id;
+    },
+    [riverCatalogOverrides.added, effectiveRivers.length]
+  );
+
+  const handleUpdateRiverMeta = useCallback(
+    (
+      riverId: string,
+      patch: { name?: string; basin?: BasinId; regionSummary?: string }
+    ) => {
+      setRiverCatalogOverrides((prev) => updateRiverInOverrides(prev, riverId, patch));
+    },
+    []
+  );
+
+  const handleDeleteRiver = useCallback((riverId: string) => {
+    setRiverCatalogOverrides((prev) => deleteRiverInOverrides(prev, riverId));
+    if (riverId.startsWith('custom-')) {
+      setCustomGeometry((prev) => {
+        if (!(riverId in prev)) return prev;
+        const next = { ...prev };
+        delete next[riverId];
+        try {
+          if (Object.keys(next).length === 0) {
+            window.localStorage.removeItem(CUSTOM_MAP_STORAGE_KEY);
+          } else {
+            window.localStorage.setItem(CUSTOM_MAP_STORAGE_KEY, JSON.stringify(next));
+          }
+        } catch {
+          // Ignore storage quota errors
+        }
+        return next;
+      });
+      setSavedGeometry((prev) => {
+        if (!(riverId in prev)) return prev;
+        const next = { ...prev };
+        delete next[riverId];
+        return next;
+      });
+    }
+  }, []);
+
+  const handleRestoreDeletedRivers = useCallback(() => {
+    setRiverCatalogOverrides((prev) => restoreDeletedRivers(prev));
+  }, []);
+
+  // Atlas feature CRUD handlers (built-in + custom modules)
+  const handleAddAtlasItem = useCallback(
+    (
+      moduleId: string,
+      params: {
+        name: string;
+        category: string;
+        region?: string;
+        shape: 'zone' | 'line' | 'point';
+      }
+    ): string | null => {
+      const mod = allModulesById[moduleId];
+      const baseConfig =
+        customMapConfigsById[moduleId] ??
+        (moduleId !== 'turkiye-akarsulari'
+          ? ATLAS_MAP_CONFIGS[moduleId as Exclude<BuiltInAtlasModuleId, 'turkiye-akarsulari'>]
+          : undefined);
+      if (!mod || !baseConfig) return null;
+
+      const currentOverride =
+        atlasCatalogOverrides[moduleId] ?? EMPTY_ATLAS_MODULE_CATALOG_OVERRIDE;
+      const effective = buildEffectiveAtlasData(mod, baseConfig, currentOverride);
+      const existingIds = [
+        ...mod.entries.map((e) => e.id),
+        ...currentOverride.added.map((a) => a.entry.id),
+      ];
+      const draft = createCustomAtlasItemDraft({
+        name: params.name,
+        category: params.category,
+        region: params.region,
+        shape: params.shape,
+        mapConfig: baseConfig,
+        existingIds,
+        existingCount: effective.entries.length,
+      });
+      setAtlasCatalogOverrides((prev) => addAtlasItemToOverrides(prev, moduleId, draft));
+      return draft.entry.id;
+    },
+    [allModulesById, customMapConfigsById, atlasCatalogOverrides]
+  );
+
+  const handleUpdateAtlasItemMeta = useCallback(
+    (moduleId: string, entryId: string, patch: AtlasEntryMetaPatch) => {
+      setAtlasCatalogOverrides((prev) =>
+        updateAtlasEntryInOverrides(prev, moduleId, entryId, patch)
+      );
+    },
+    []
+  );
+
+  const handleDeleteAtlasItem = useCallback((moduleId: string, entryId: string) => {
+    setAtlasCatalogOverrides((prev) =>
+      deleteAtlasEntryInOverrides(prev, moduleId, entryId)
+    );
+  }, []);
+
+  const handleRestoreDeletedAtlasItems = useCallback((moduleId: string) => {
+    setAtlasCatalogOverrides((prev) =>
+      restoreDeletedAtlasEntriesInOverrides(prev, moduleId)
+    );
+  }, []);
+
+  // Custom module CRUD handlers
+  const handleCreateCustomModule = useCallback(
+    (params: {
+      title: string;
+      scope: 'turkiye' | 'dunya';
+      shortSubtitle?: string;
+      gradeTag?: string;
+      categories?: string[];
+      baseMapPresetId: CustomModuleBaseMapPresetId;
+      customImageSrc?: string;
+      customImageWidth?: number;
+      customImageHeight?: number;
+    }): AtlasModuleId => {
+      const record = createCustomModuleRecord({
+        ...params,
+        existingModuleIds: allModules.map((m) => m.id),
+      });
+      setCustomModules((prev) => [...prev, record]);
+      return record.module.id;
+    },
+    [allModules]
+  );
+
+  const handleUpdateCustomModule = useCallback(
+    (
+      moduleId: AtlasModuleId,
+      patch: { title?: string; shortSubtitle?: string; gradeTag?: string }
+    ) => {
+      setCustomModules((prev) => updateCustomModuleRecord(prev, moduleId, patch));
+    },
+    []
+  );
+
+  const handleDeleteCustomModule = useCallback(
+    (moduleId: AtlasModuleId) => {
+      setCustomModules((prev) => deleteCustomModuleRecord(prev, moduleId));
+      setAtlasCatalogOverrides((prev) => {
+        if (!(moduleId in prev)) return prev;
+        const copy = { ...prev };
+        delete copy[moduleId];
+        return copy;
+      });
+      if (activeAtlasModuleId === moduleId) {
+        setActiveAtlasModuleId('turkiye-golleri');
+        if (activeTab === 'atlas') {
+          setActiveTab('turkiye');
+        }
+      }
+    },
+    [activeAtlasModuleId, activeTab]
+  );
+
+  useEffect(() => {
+    const root = document.documentElement;
+    if (darkMode) {
+      root.classList.add('dark');
+      window.localStorage.setItem('turkiye-akarsu-theme', 'dark');
+    } else {
+      root.classList.remove('dark');
+      window.localStorage.setItem('turkiye-akarsu-theme', 'light');
+    }
+  }, [darkMode]);
+
+  useEffect(() => {
+    try {
+      window.localStorage.setItem(STORAGE_KEY, JSON.stringify(progress));
+    } catch {
+      // Ignore storage quota errors
+    }
+  }, [progress]);
+
+  useEffect(() => {
+    try {
+      window.localStorage.setItem(
+        TEXT_OVERRIDES_STORAGE_KEY,
+        serializeTextOverrides(textOverrides)
+      );
+    } catch {
+      // Ignore storage quota errors
+    }
+  }, [textOverrides]);
+
+  useEffect(() => {
+    try {
+      window.localStorage.setItem(
+        HIDDEN_BLOCKS_STORAGE_KEY,
+        serializeHiddenBlocks(hiddenBlocks)
+      );
+    } catch {
+      // Ignore storage quota errors
+    }
+  }, [hiddenBlocks]);
+
+  useEffect(() => {
+    try {
+      window.localStorage.setItem(
+        IMAGE_OVERRIDES_STORAGE_KEY,
+        serializeImageOverrides(imageOverrides)
+      );
+    } catch {
+      // Ignore storage quota errors
+    }
+  }, [imageOverrides]);
+
+  const handleSaveTextOverride = useCallback((key: string, nextValue: string) => {
+    setTextOverrides((prev) => ({ ...prev, [key]: nextValue }));
+  }, []);
+
+  const handleRemoveTextOverride = useCallback((key: string) => {
+    setTextOverrides((prev) => {
+      if (!(key in prev)) return prev;
+      const copy = { ...prev };
+      delete copy[key];
+      return copy;
+    });
+  }, []);
+
+  const handleSaveImageOverride = useCallback(
+    (key: string, src: string, label?: string) => {
+      setImageOverrides((prev) => ({
+        ...prev,
+        [key]: label ? { src, label } : { src },
+      }));
+    },
+    []
+  );
+
+  const handleRemoveImageOverride = useCallback((key: string) => {
+    setImageOverrides((prev) => {
+      if (!(key in prev)) return prev;
+      const copy = { ...prev };
+      delete copy[key];
+      return copy;
+    });
+  }, []);
+
+  const handleHideBlock = useCallback((key: string, label: string) => {
+    setHiddenBlocks((prev) => ({ ...prev, [key]: label }));
+  }, []);
+
+  const handleRestoreBlock = useCallback((key: string) => {
+    setHiddenBlocks((prev) => {
+      if (!(key in prev)) return prev;
+      const copy = { ...prev };
+      delete copy[key];
+      return copy;
+    });
+  }, []);
+
+  const handleResetAllTextOverrides = useCallback(() => {
+    setTextOverrides({});
+    setHiddenBlocks({});
+    setImageOverrides({});
+    try {
+      window.localStorage.removeItem(TEXT_OVERRIDES_STORAGE_KEY);
+      window.localStorage.removeItem(HIDDEN_BLOCKS_STORAGE_KEY);
+      window.localStorage.removeItem(IMAGE_OVERRIDES_STORAGE_KEY);
+    } catch {
+      // Ignore storage errors
+    }
+  }, []);
+
+  const handleSaveGeometry = useCallback(() => {
+    try {
+      window.localStorage.setItem(
+        CUSTOM_MAP_STORAGE_KEY,
+        JSON.stringify(customGeometry)
+      );
+      setSavedGeometry(customGeometry);
+    } catch {
+      // Ignore storage quota errors
+    }
+  }, [customGeometry]);
+
+  const handleUpdateGeometry = useCallback(
+    (riverId: string, next: RiverGeometry, recordHistory = true) => {
+      setCustomGeometry((prev) => {
+        if (recordHistory) {
+          setGeometryUndoStack((stack) => [...stack.slice(-24), prev]);
+        }
+        return { ...prev, [riverId]: next };
+      });
+    },
+    []
+  );
+
+  const handleUndoGeometry = useCallback(() => {
+    setGeometryUndoStack((stack) => {
+      if (stack.length === 0) return stack;
+      const previous = stack[stack.length - 1];
+      setCustomGeometry(previous);
+      return stack.slice(0, -1);
+    });
+  }, []);
+
+  const handleResetRiverGeometry = useCallback((riverId: string) => {
+    setCustomGeometry((prev) => {
+      setGeometryUndoStack((stack) => [...stack.slice(-24), prev]);
+      const copy = { ...prev };
+      delete copy[riverId];
+      return copy;
+    });
+  }, []);
+
+  const handleResetAllGeometry = useCallback(() => {
+    setCustomGeometry((prev) => {
+      setGeometryUndoStack((stack) => [...stack.slice(-24), prev]);
+      return {};
+    });
+  }, []);
+
+  const handleImportGeometryJson = useCallback((jsonText: string): boolean => {
+    const parsed = parseCustomGeometry(jsonText);
+    if (Object.keys(parsed).length === 0) return false;
+    setCustomGeometry((prev) => {
+      setGeometryUndoStack((stack) => [...stack.slice(-24), prev]);
+      return { ...prev, ...parsed };
+    });
+    return true;
+  }, []);
+
+  const handleOpenAtlasModule = useCallback((moduleId: AtlasModuleId) => {
+    if (moduleId === 'turkiye-akarsulari') {
+      setPracticeRiverIds(null);
+      setGameBasin('tumu');
+      setGameMode('eslestirme');
+      setActiveTab('oyun');
+    } else {
+      setAtlasInitialMode('eslestirme');
+      setActiveAtlasModuleId(moduleId);
+      setActiveTab('atlas');
+    }
+    scrollAppToTop();
+  }, [scrollAppToTop]);
+
+  const handleAdminAuthenticated = useCallback(
+    (token: string, source: AdminPinSource) => {
+      setAdminToken(token);
+      setAdminPinSource(source);
+    },
+    []
+  );
+
+  const handleAdminLogout = useCallback(async () => {
+    const token = adminToken;
+    setAdminToken(null);
+    setTextEditMode(false);
+    setGameMode((prev) => (prev === 'duzenle' ? 'eslestirme' : prev));
+    setAtlasInitialMode('eslestirme');
+    if (token) {
+      try {
+        await fetch('/api/admin/logout', {
+          method: 'POST',
+          headers: { Authorization: `Bearer ${token}` },
+        });
+      } catch {
+        // Ignore network errors on logout
+      }
+    }
+  }, [adminToken]);
+
+  const handleStartPageEditOnTab = useCallback(
+    (tab: PlatformTab) => {
+      if (!isAdminAuthenticated) return;
+      setActiveTab(tab);
+      setTextEditMode(true);
+      scrollAppToTop();
+    },
+    [isAdminAuthenticated, scrollAppToTop]
+  );
+
+  const handleStartPageEditOnModule = useCallback(
+    (moduleId: AtlasModuleId) => {
+      if (!isAdminAuthenticated) return;
+      handleOpenAtlasModule(moduleId);
+      setTextEditMode(true);
+    },
+    [isAdminAuthenticated, handleOpenAtlasModule]
+  );
+
+  const handleOpenMapEditorForModule = useCallback(
+    (moduleId: AtlasModuleId) => {
+      if (!isAdminAuthenticated) return;
+      setTextEditMode(false);
+      if (moduleId === 'turkiye-akarsulari') {
+        setPracticeRiverIds(null);
+        setGameBasin('tumu');
+        setGameMode('duzenle');
+        setActiveTab('oyun');
+      } else {
+        setAtlasInitialMode('duzenle');
+        setActiveAtlasModuleId(moduleId);
+        setActiveTab('atlas');
+      }
+      scrollAppToTop();
+    },
+    [isAdminAuthenticated, scrollAppToTop]
+  );
+
+  const handleRestoreAdminBackup = useCallback(
+    (backup: {
+      textOverrides: TextOverrideMap;
+      hiddenBlocks: HiddenBlockMap;
+      imageOverrides: ImageOverrideMap;
+      riverGeometry: Record<string, RiverGeometry>;
+    }) => {
+      setTextOverrides(backup.textOverrides);
+      setHiddenBlocks(backup.hiddenBlocks);
+      setImageOverrides(backup.imageOverrides);
+      setCustomGeometry(backup.riverGeometry);
+      setSavedGeometry(backup.riverGeometry);
+      try {
+        window.localStorage.setItem(
+          CUSTOM_MAP_STORAGE_KEY,
+          JSON.stringify(backup.riverGeometry)
+        );
+      } catch {
+        // Ignore storage errors
+      }
+    },
+    []
+  );
+
+  const handleStartGame = useCallback((basin: BasinFilter = 'tumu') => {
+    setPracticeRiverIds(null);
+    setGameBasin(basin);
+    setGameMode('eslestirme');
+    setGameResetSignal((n) => n + 1);
+    setActiveTab('oyun');
+  }, []);
+
+  const handleExploreRiver = useCallback((riverId: string) => {
+    setPracticeRiverIds(null);
+    setGameBasin('tumu');
+    setExploreRiverId(riverId);
+    setGameMode('kesif');
+    setActiveTab('oyun');
+  }, []);
+
+  const handleCompleteUnit = useCallback((unitId: string, riverIds: string[]) => {
+    setProgress((prev) => {
+      const units = prev.completedUnitIds.includes(unitId)
+        ? prev.completedUnitIds
+        : [...prev.completedUnitIds, unitId];
+      const masteredSet = new Set([...prev.masteredRiverIds, ...riverIds]);
+      return {
+        ...prev,
+        completedUnitIds: units,
+        masteredRiverIds: Array.from(masteredSet),
+      };
+    });
+  }, []);
+
+  const handleRecordMastery = useCallback((riverId: string) => {
+    setProgress((prev) => {
+      if (prev.masteredRiverIds.includes(riverId)) return prev;
+      return {
+        ...prev,
+        masteredRiverIds: [...prev.masteredRiverIds, riverId],
+      };
+    });
+  }, []);
+
+  const handleRecordMiss = useCallback((riverId: string) => {
+    setProgress((prev) => ({
+      ...prev,
+      missedRiverCounts: {
+        ...prev.missedRiverCounts,
+        [riverId]: (prev.missedRiverCounts[riverId] ?? 0) + 1,
+      },
+    }));
+  }, []);
+
+  const handleGameSessionComplete = useCallback(
+    (result: GameSessionResult, matchedIds: string[]) => {
+      setProgress((prev) => {
+        const mastered = new Set([...prev.masteredRiverIds, ...matchedIds]);
+        return {
+          ...prev,
+          masteredRiverIds: Array.from(mastered),
+          gameHistory: [result, ...prev.gameHistory].slice(0, 30),
+        };
+      });
+    },
+    []
+  );
+
+  const handleCompleteQuiz = useCallback((result: QuizAttemptResult) => {
+    setProgress((prev) => ({
+      ...prev,
+      quizHistory: [result, ...prev.quizHistory].slice(0, 30),
+    }));
+  }, []);
+
+  const handlePracticeWeakRivers = useCallback((riverIds: string[]) => {
+    setPracticeRiverIds(riverIds);
+    setGameBasin('tumu');
+    setGameMode('eslestirme');
+    setGameResetSignal((n) => n + 1);
+    setActiveTab('oyun');
+  }, []);
+
+  const handleStartBasinGame = useCallback(
+    (basin: BasinId) => {
+      handleStartGame(basin);
+    },
+    [handleStartGame]
+  );
+
+  const handleResetProgress = useCallback(() => {
+    setProgress(DEFAULT_USER_PROGRESS);
+    window.localStorage.removeItem(STORAGE_KEY);
+  }, []);
+
+  const rotatedShellStyle = mobileLandscape.isAutoRotatedLandscape
+    ? {
+        position: 'fixed' as const,
+        top: 0,
+        left: 0,
+        width: `${mobileLandscape.stageWidth}px`,
+        height: `${mobileLandscape.stageHeight}px`,
+        transformOrigin: 'top left',
+        transform: 'rotate(90deg) translateY(-100%)',
+        overflowY: 'auto' as const,
+        overflowX: 'hidden' as const,
+      }
+    : undefined;
+
+  return (
+    <MobileLandscapeContext.Provider value={mobileLandscape}>
+      <ConfettiBurst burstKey={confettiBurstKey} />
+      <div
+        ref={shellRef}
+        data-mobile-landscape={mobileLandscape.isMobileLandscape ? 'true' : 'false'}
+        data-auto-rotated={mobileLandscape.isAutoRotatedLandscape ? 'true' : 'false'}
+        style={rotatedShellStyle}
+        className={`flex flex-col bg-slate-50 text-slate-900 dark:bg-slate-950 dark:text-slate-100 ${
+          mobileLandscape.isAutoRotatedLandscape ? '' : 'min-h-screen'
+        }`}
+      >
+        <Navbar
+          modules={allModules}
+          activeTab={activeTab}
+          activeAtlasModuleId={activeAtlasModuleId}
+          darkMode={darkMode}
+          isAdminAuthenticated={isAdminAuthenticated}
+          textEditMode={isAdminAuthenticated && textEditMode}
+          onToggleDarkMode={() => setDarkMode((d) => !d)}
+          onToggleTextEditMode={() => {
+            if (!isAdminAuthenticated) {
+              setActiveTab('admin');
+              scrollAppToTop();
+              return;
+            }
+            setTextEditMode((v) => !v);
+          }}
+          onNavigate={(tab) => {
+            if (tab === 'admin') {
+              setTextEditMode(false);
+            }
+            setActiveTab(tab);
+            scrollAppToTop();
+          }}
+          onOpenAtlasModule={handleOpenAtlasModule}
+        />
+
+        <PageTextEditorController
+          isEditMode={isAdminAuthenticated && textEditMode && activeTab !== 'admin'}
+          scopeKey={
+            activeTab === 'atlas' ? `atlas:${activeAtlasModuleId}` : activeTab
+          }
+          overrides={textOverrides}
+          hiddenBlocks={hiddenBlocks}
+          imageOverrides={imageOverrides}
+          onExitEditMode={() => setTextEditMode(false)}
+          onOpenAdminPanel={() => {
+            setTextEditMode(false);
+            setActiveTab('admin');
+            scrollAppToTop();
+          }}
+          onSaveOverride={handleSaveTextOverride}
+          onRemoveOverride={handleRemoveTextOverride}
+          onSaveImageOverride={handleSaveImageOverride}
+          onRemoveImageOverride={handleRemoveImageOverride}
+          onHideBlock={handleHideBlock}
+          onRestoreBlock={handleRestoreBlock}
+          onResetAll={handleResetAllTextOverrides}
+        />
+
+        <main className="flex-1">
+          {activeTab === 'anasayfa' && (
+            <HomePageView
+              modules={allModules}
+              onOpenAtlasModule={handleOpenAtlasModule}
+              onNavigateTab={(tab) => {
+                setActiveTab(tab);
+                scrollAppToTop();
+              }}
+            />
+          )}
+
+          {activeTab === 'turkiye' && (
+            <TurkeyHubView
+              modules={allModules}
+              progress={progress}
+              onOpenAtlasModule={handleOpenAtlasModule}
+              onNavigateTab={(tab) => {
+                setActiveTab(tab);
+                scrollAppToTop();
+              }}
+            />
+          )}
+
+          {activeTab === 'dunya' && (
+            <WorldHubView
+              modules={allModules}
+              onOpenAtlasModule={handleOpenAtlasModule}
+            />
+          )}
+
+          {activeTab === 'atlas' && (() => {
+            const activeModule =
+              allModulesById[activeAtlasModuleId] ??
+              ATLAS_MODULES_BY_ID['turkiye-golleri'];
+            return (
+              <AtlasModuleView
+                key={activeModule.id}
+                module={activeModule}
+                allModules={allModules}
+                customMapConfig={customMapConfigsById[activeModule.id]}
+                catalogOverride={
+                  atlasCatalogOverrides[activeModule.id] ??
+                  EMPTY_ATLAS_MODULE_CATALOG_OVERRIDE
+                }
+                onAddAtlasItem={handleAddAtlasItem}
+                onUpdateAtlasItemMeta={handleUpdateAtlasItemMeta}
+                onDeleteAtlasItem={handleDeleteAtlasItem}
+                onRestoreDeletedAtlasItems={handleRestoreDeletedAtlasItems}
+                isAdminAuthenticated={isAdminAuthenticated}
+                initialMode={atlasInitialMode}
+                soundEnabled={soundEnabled}
+                onToggleSound={() => setSoundEnabled((s) => !s)}
+                onPerfectCelebration={triggerPerfectCelebration}
+                onBackHome={() => {
+                  setActiveTab(activeModule.scope === 'turkiye' ? 'turkiye' : 'dunya');
+                  scrollAppToTop();
+                }}
+                onSelectModule={handleOpenAtlasModule}
+                onOpenExamCenter={() => {
+                  setActiveTab('sinav');
+                  scrollAppToTop();
+                }}
+                onOpenAdminPanel={() => {
+                  setActiveTab('admin');
+                  scrollAppToTop();
+                }}
+              />
+            );
+          })()}
+
+          {activeTab === 'ogrenme' && (
+            <LearningPathView
+              progress={progress}
+              customGeometry={customGeometry}
+              onStartGame={handleStartGame}
+              onCompleteUnit={handleCompleteUnit}
+              onInspectRiverInExplore={handleExploreRiver}
+            />
+          )}
+
+          {activeTab === 'oyun' && (
+            <>
+              <GameArenaView
+                rivers={effectiveRivers}
+                deletedRiversCount={riverCatalogOverrides.deletedIds.length}
+                onAddRiver={handleAddRiver}
+                onUpdateRiverMeta={handleUpdateRiverMeta}
+                onDeleteRiver={handleDeleteRiver}
+                onRestoreDeletedRivers={handleRestoreDeletedRivers}
+                initialBasin={gameBasin}
+                initialMode={gameMode}
+                initialExploreRiverId={exploreRiverId}
+                practiceRiverIds={practiceRiverIds}
+                resetSignal={gameResetSignal}
+                darkMode={darkMode}
+                soundEnabled={soundEnabled}
+                customGeometry={customGeometry}
+                canUndoGeometry={geometryUndoStack.length > 0}
+                hasUnsavedGeometry={hasUnsavedGeometry}
+                isAdminAuthenticated={isAdminAuthenticated}
+                onOpenAdminPanel={() => {
+                  setActiveTab('admin');
+                  scrollAppToTop();
+                }}
+                onUpdateGeometry={handleUpdateGeometry}
+                onSaveGeometry={handleSaveGeometry}
+                onUndoGeometry={handleUndoGeometry}
+                onResetRiverGeometry={handleResetRiverGeometry}
+                onResetAllGeometry={handleResetAllGeometry}
+                onImportGeometryJson={handleImportGeometryJson}
+                onToggleDarkMode={() => setDarkMode((d) => !d)}
+                onToggleSound={() => setSoundEnabled((s) => !s)}
+                onPerfectCelebration={triggerPerfectCelebration}
+                onClearPracticeList={() => setPracticeRiverIds(null)}
+                onSessionComplete={handleGameSessionComplete}
+                onRecordMiss={handleRecordMiss}
+                onRecordMastery={handleRecordMastery}
+              />
+              {!mobileLandscape.isMobileLandscape && (
+                <RiverGuideView
+                  rivers={effectiveRivers}
+                  embedded
+                  masteredRiverIds={progress.masteredRiverIds}
+                  onExploreOnMap={(riverId) => {
+                    handleExploreRiver(riverId);
+                    scrollAppToTop();
+                  }}
+                />
+              )}
+            </>
+          )}
+
+          {activeTab === 'rehber' && (
+            <RiverGuideView
+              rivers={effectiveRivers}
+              masteredRiverIds={progress.masteredRiverIds}
+              onExploreOnMap={handleExploreRiver}
+            />
+          )}
+
+          {activeTab === 'sinav' && (
+            <ExamCenterView
+              quizHistory={progress.quizHistory}
+              soundEnabled={soundEnabled}
+              onToggleSound={() => setSoundEnabled((s) => !s)}
+              onPerfectCelebration={triggerPerfectCelebration}
+              onCompleteQuiz={handleCompleteQuiz}
+              onInspectRiver={handleExploreRiver}
+              onOpenAtlasModule={handleOpenAtlasModule}
+            />
+          )}
+
+          {activeTab === 'ilerleme' && (
+            <ProgressView
+              progress={progress}
+              onPracticeWeakRivers={handlePracticeWeakRivers}
+              onStartBasinGame={handleStartBasinGame}
+              onResetProgress={handleResetProgress}
+            />
+          )}
+
+          {activeTab === 'admin' &&
+            (!isAdminAuthenticated ? (
+              <AdminPinGate
+                onAuthenticated={handleAdminAuthenticated}
+                onCancel={() => {
+                  setActiveTab('anasayfa');
+                  scrollAppToTop();
+                }}
+              />
+            ) : (
+              <AdminPanelView
+                modules={allModules}
+                adminToken={adminToken}
+                pinSource={adminPinSource}
+                textOverrides={textOverrides}
+                hiddenBlocks={hiddenBlocks}
+                imageOverrides={imageOverrides}
+                riverGeometry={savedGeometry}
+                onStartPageEditOnTab={handleStartPageEditOnTab}
+                onStartPageEditOnModule={handleStartPageEditOnModule}
+                onOpenMapEditorForModule={handleOpenMapEditorForModule}
+                onCreateCustomModule={handleCreateCustomModule}
+                onUpdateCustomModule={handleUpdateCustomModule}
+                onDeleteCustomModule={handleDeleteCustomModule}
+                onSaveTextOverride={handleSaveTextOverride}
+                onRemoveTextOverride={handleRemoveTextOverride}
+                onSaveImageOverride={handleSaveImageOverride}
+                onRemoveImageOverride={handleRemoveImageOverride}
+                onRestoreHiddenBlock={handleRestoreBlock}
+                onResetAllPageEdits={handleResetAllTextOverrides}
+                onResetRiverGeometryAll={() => {
+                  setCustomGeometry({});
+                  setSavedGeometry({});
+                  try {
+                    window.localStorage.removeItem(CUSTOM_MAP_STORAGE_KEY);
+                  } catch {
+                    // Ignore storage errors
+                  }
+                }}
+                onRestoreBackup={handleRestoreAdminBackup}
+                onLogout={handleAdminLogout}
+              />
+            ))}
+        </main>
+
+        <footer
+          data-section-key="global:footer"
+          data-section-label="Alt Bilgi (Footer)"
+          className={`${
+            mobileLandscape.isMobileLandscape ? 'mt-4' : 'mt-12'
+          } border-t border-slate-200 bg-white dark:border-slate-800 dark:bg-slate-950`}
+        >
+          <div
+            className={`mx-auto flex max-w-[1440px] flex-wrap items-center justify-between gap-3 text-xs text-slate-500 dark:text-slate-400 ${
+              mobileLandscape.isMobileLandscape
+                ? 'px-3 py-2.5'
+                : 'px-4 py-5 sm:px-6 lg:px-8'
+            }`}
+          >
+            <div className="flex flex-wrap items-center gap-x-4 gap-y-1.5">
+              <p>
+                Coğrafya Atlası · Lise Coğrafya Eğitim Platformu (40 Akarsu, Türkiye ve Dünya Coğrafyası Modülleri · TYT / AYT)
+              </p>
+              <a
+                href="mailto:kamurangunes@gmail.com"
+                className="inline-flex items-center gap-1.5 font-medium text-slate-700 transition-colors hover:text-sky-700 dark:text-slate-200 dark:hover:text-sky-400"
+              >
+                <Mail className="h-3.5 w-3.5 shrink-0" aria-hidden="true" />
+                <span>kamurangunes@gmail.com</span>
+              </a>
+            </div>
+            <div className="flex flex-wrap items-center gap-4">
+              <button
+                type="button"
+                onClick={() => {
+                  setActiveTab('anasayfa');
+                  scrollAppToTop();
+                }}
+                className="hover:text-slate-900 dark:hover:text-slate-100 cursor-pointer"
+              >
+                Anasayfa
+              </button>
+              <button
+                type="button"
+                onClick={() => {
+                  setActiveTab('turkiye');
+                  scrollAppToTop();
+                }}
+                className="hover:text-slate-900 dark:hover:text-slate-100 cursor-pointer"
+              >
+                Türkiye
+              </button>
+              <button
+                type="button"
+                onClick={() => {
+                  setActiveTab('dunya');
+                  scrollAppToTop();
+                }}
+                className="hover:text-slate-900 dark:hover:text-slate-100 cursor-pointer"
+              >
+                Dünya
+              </button>
+              <button
+                type="button"
+                onClick={() => {
+                  setActiveTab('sinav');
+                  scrollAppToTop();
+                }}
+                className="hover:text-slate-900 dark:hover:text-slate-100 cursor-pointer"
+              >
+                Sınav Merkezi
+              </button>
+              <button
+                type="button"
+                onClick={() => {
+                  setActiveTab('ilerleme');
+                  scrollAppToTop();
+                }}
+                className="hover:text-slate-900 dark:hover:text-slate-100 cursor-pointer"
+              >
+                İlerleme
+              </button>
+              <button
+                type="button"
+                onClick={() => {
+                  setTextEditMode(false);
+                  setActiveTab('admin');
+                  scrollAppToTop();
+                }}
+                className="hover:text-slate-900 dark:hover:text-slate-100 cursor-pointer"
+              >
+                Admin
+              </button>
+            </div>
+          </div>
+        </footer>
+      </div>
+    </MobileLandscapeContext.Provider>
+  );
+}

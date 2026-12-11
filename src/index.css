@@ -1,0 +1,100 @@
+@import "tailwindcss";
+@custom-variant dark (&:where(.dark, .dark *));
+
+@theme {
+  --font-sans: "Tahoma", "Geneva", "DejaVu Sans", ui-sans-serif, system-ui, sans-serif;
+  --font-serif: "Tahoma", "Geneva", "DejaVu Sans", ui-sans-serif, system-ui, sans-serif;
+  --font-mono: "Tahoma", "Geneva", "DejaVu Sans", ui-sans-serif, system-ui, sans-serif;
+}
+
+@layer base {
+  html,
+  body,
+  button,
+  input,
+  select,
+  textarea,
+  svg {
+    font-family: var(--font-sans);
+  }
+
+  html {
+    scroll-behavior: smooth;
+  }
+
+  h1, h2, h3 {
+    text-wrap: balance;
+  }
+}
+
+.tabular-nums {
+  font-variant-numeric: tabular-nums;
+}
+
+@keyframes riverFlowDash {
+  from {
+    stroke-dashoffset: 28;
+  }
+  to {
+    stroke-dashoffset: 0;
+  }
+}
+
+.animate-river-flow {
+  animation: riverFlowDash 1.4s linear infinite;
+}
+
+@keyframes gentleShake {
+  0%, 100% { transform: translateX(0); }
+  20% { transform: translateX(-4px); }
+  40% { transform: translateX(4px); }
+  60% { transform: translateX(-3px); }
+  80% { transform: translateX(3px); }
+}
+
+.animate-gentle-shake {
+  animation: gentleShake 260ms cubic-bezier(0.16, 1, 0.3, 1);
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .animate-river-flow,
+  .animate-gentle-shake {
+    animation: none !important;
+  }
+}
+
+html[data-page-text-edit="active"] [data-text-editable="true"] {
+  cursor: text !important;
+  transition: outline-color 120ms ease, background-color 120ms ease;
+}
+
+html[data-page-text-edit="active"] [data-text-editable="true"]:hover {
+  outline: 2px dashed #0284c7;
+  outline-offset: 2px;
+  border-radius: 4px;
+}
+
+html[data-page-text-edit="active"] [data-text-edited="true"] {
+  outline: 1.5px dotted #d97706;
+  outline-offset: 2px;
+  border-radius: 4px;
+}
+
+html[data-page-text-edit="active"] [data-image-editable="true"],
+html[data-page-text-edit="active"] [data-image-container-editable="true"] {
+  cursor: pointer !important;
+  transition: outline-color 120ms ease, filter 120ms ease;
+}
+
+html[data-page-text-edit="active"] [data-image-editable="true"]:hover,
+html[data-page-text-edit="active"] [data-image-container-editable="true"]:hover {
+  outline: 2.5px dashed #10b981;
+  outline-offset: -2px;
+}
+
+html[data-page-text-edit="active"] [data-image-edited="true"] {
+  outline: 2px solid #059669;
+  outline-offset: -2px;
+}
+
+
