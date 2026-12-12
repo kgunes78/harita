@@ -112,7 +112,7 @@ export function Navbar({
         className={`mx-auto flex max-w-[1440px] items-center justify-between ${
           isMobileLandscape
             ? 'h-9 gap-2 px-2'
-            : 'h-16 gap-8 px-4 sm:px-6 lg:px-8'
+            : 'h-14 gap-2 px-3 sm:h-16 sm:gap-6 sm:px-6 lg:px-8'
         }`}
       >
         {/* Zone 1: Brand Wordmark */}
@@ -120,7 +120,7 @@ export function Navbar({
           type="button"
           onClick={() => handleSelectTab('anasayfa')}
           className={`text-left font-bold tracking-tight text-slate-900 transition-colors hover:text-sky-700 focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-sky-600 dark:text-slate-50 dark:hover:text-sky-400 whitespace-nowrap shrink-0 cursor-pointer ${
-            isMobileLandscape ? 'text-sm' : 'text-lg'
+            isMobileLandscape ? 'text-sm' : 'text-base sm:text-lg'
           }`}
         >
           Coğrafya Atlası
@@ -367,10 +367,10 @@ export function Navbar({
                   ? 'Dikey görünüme geç'
                   : 'Yatay görünüme geç'
               }
-              className={`inline-flex items-center gap-1 rounded-lg font-semibold transition-all whitespace-nowrap shrink-0 cursor-pointer ${
+              className={`inline-flex items-center justify-center gap-1 rounded-lg font-semibold transition-all whitespace-nowrap shrink-0 cursor-pointer ${
                 isMobileLandscape
                   ? 'px-2 py-1 text-[11px]'
-                  : 'px-2.5 py-1.5 text-xs'
+                  : 'h-9 px-2 text-xs sm:h-auto sm:px-2.5 sm:py-1.5'
               } ${getPastelButtonClass('teal', isAutoRotatedLandscape)}`}
             >
               {isAutoRotatedLandscape ? (
@@ -395,10 +395,10 @@ export function Navbar({
               aria-pressed={textEditMode}
               aria-label={textEditMode ? 'Sayfa düzenlemeyi bitir' : 'Sayfayı düzenle veya bölüm sil'}
               title={textEditMode ? 'Sayfa düzenlemeyi bitir' : 'Sayfayı düzenle veya bölüm sil'}
-              className={`inline-flex items-center gap-1 rounded-lg font-semibold transition-all whitespace-nowrap shrink-0 cursor-pointer focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-amber-500 ${
+              className={`inline-flex items-center justify-center gap-1 rounded-lg font-semibold transition-all whitespace-nowrap shrink-0 cursor-pointer focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-amber-500 ${
                 isMobileLandscape
                   ? 'px-2 py-1 text-[11px]'
-                  : 'px-3 py-1.5 text-xs gap-1.5'
+                  : 'h-9 w-9 sm:h-auto sm:w-auto sm:px-3 sm:py-1.5 text-xs sm:gap-1.5'
               } ${getPastelButtonClass('butter', textEditMode)}`}
             >
               <Pencil className="h-3.5 w-3.5 shrink-0" />
@@ -415,10 +415,10 @@ export function Navbar({
             aria-current={activeTab === 'admin' ? 'page' : undefined}
             aria-label={isAdminAuthenticated ? 'Admin Paneli (Aktif)' : 'Admin Paneli Girişi'}
             title={isAdminAuthenticated ? 'Admin Paneli' : 'Admin Paneli Girişi'}
-            className={`inline-flex items-center gap-1 rounded-lg font-semibold transition-all whitespace-nowrap shrink-0 cursor-pointer focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-emerald-500 ${
+            className={`inline-flex items-center justify-center gap-1 rounded-lg font-semibold transition-all whitespace-nowrap shrink-0 cursor-pointer focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-emerald-500 ${
               isMobileLandscape
                 ? 'px-2 py-1 text-[11px]'
-                : 'px-3 py-1.5 text-xs gap-1.5'
+                : 'h-9 w-9 sm:h-auto sm:w-auto sm:px-3 sm:py-1.5 text-xs sm:gap-1.5'
             } ${getPastelButtonClass(
               isAdminAuthenticated ? 'mint' : 'peach',
               activeTab === 'admin'
@@ -440,10 +440,10 @@ export function Navbar({
             aria-pressed={darkMode}
             aria-label={darkMode ? 'Açık moda geç' : 'Koyu moda geç'}
             title={darkMode ? 'Açık moda geç' : 'Koyu moda geç'}
-            className={`inline-flex items-center gap-1 rounded-lg font-semibold transition-all whitespace-nowrap shrink-0 cursor-pointer focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-sky-500 ${
+            className={`inline-flex items-center justify-center gap-1 rounded-lg font-semibold transition-all whitespace-nowrap shrink-0 cursor-pointer focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-sky-500 ${
               isMobileLandscape
                 ? 'px-2 py-1 text-[11px]'
-                : 'px-3 py-1.5 text-xs gap-1.5'
+                : 'h-9 w-9 sm:h-auto sm:w-auto sm:px-3 sm:py-1.5 text-xs sm:gap-1.5'
             } ${
               darkMode
                 ? getPastelButtonClass('butter')
@@ -453,12 +453,12 @@ export function Navbar({
             {darkMode ? (
               <>
                 <Sun className="h-3.5 w-3.5 shrink-0" />
-                <span>Açık Mod</span>
+                <span className="hidden sm:inline">Açık Mod</span>
               </>
             ) : (
               <>
                 <Moon className="h-3.5 w-3.5 shrink-0" />
-                <span>Koyu Mod</span>
+                <span className="hidden sm:inline">Koyu Mod</span>
               </>
             )}
           </button>
@@ -469,7 +469,7 @@ export function Navbar({
               onClick={() => setMobileMenuOpen((v) => !v)}
               aria-expanded={mobileMenuOpen}
               aria-label={mobileMenuOpen ? 'Menüyü kapat' : 'Menüyü aç'}
-              className="inline-flex h-10 w-10 items-center justify-center rounded-lg border border-slate-200 text-slate-700 hover:bg-slate-100 md:hidden dark:border-slate-700 dark:text-slate-200 dark:hover:bg-slate-800 cursor-pointer"
+              className="inline-flex h-9 w-9 items-center justify-center rounded-lg border border-slate-200 text-slate-700 hover:bg-slate-100 md:hidden dark:border-slate-700 dark:text-slate-200 dark:hover:bg-slate-800 cursor-pointer"
             >
               {mobileMenuOpen ? <X className="h-5 w-5" /> : <Menu className="h-5 w-5" />}
             </button>
@@ -481,7 +481,7 @@ export function Navbar({
       {mobileMenuOpen && (
         <nav
           aria-label="Mobil gezinme"
-          className="border-t border-slate-200 bg-white px-4 py-3 md:hidden dark:border-slate-800 dark:bg-slate-950"
+          className="max-h-[calc(100dvh-3.5rem)] overflow-y-auto overscroll-contain border-t border-slate-200 bg-white px-4 py-3 shadow-lg md:hidden dark:border-slate-800 dark:bg-slate-950"
         >
           <div className="flex flex-col gap-1.5">
             <button

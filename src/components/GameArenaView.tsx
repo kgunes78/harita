@@ -657,14 +657,14 @@ export function GameArenaView({
         className={`flex items-center justify-between rounded-xl border border-slate-200 bg-white dark:border-slate-800 dark:bg-slate-900 ${
           isMobileLandscape
             ? 'flex-nowrap overflow-x-auto gap-2 px-2 py-1'
-            : 'flex-wrap gap-4 px-4 py-3'
+            : 'flex-wrap gap-2.5 px-3 py-2.5 sm:gap-4 sm:px-4 sm:py-3'
         }`}
       >
         <div
           role="tablist"
           aria-label="Oyun modları"
-          className={`flex items-center gap-1 shrink-0 ${
-            isMobileLandscape ? 'flex-nowrap' : 'flex-wrap'
+          className={`flex items-center gap-1 ${
+            isMobileLandscape ? 'shrink-0 flex-nowrap' : 'min-w-0 flex-wrap'
           }`}
         >
           {(
@@ -711,10 +711,10 @@ export function GameArenaView({
         {/* Live Metrics / Mode Context */}
         {mode === 'eslestirme' || mode === 'haritada-bul' ? (
           <div
-            className={`flex items-center shrink-0 text-slate-600 dark:text-slate-300 ${
+            className={`flex items-center text-slate-600 dark:text-slate-300 ${
               isMobileLandscape
-                ? 'flex-nowrap gap-1.5 text-[10px]'
-                : 'flex-wrap gap-x-3 gap-y-1 text-xs sm:text-sm'
+                ? 'shrink-0 flex-nowrap gap-1.5 text-[10px]'
+                : 'min-w-0 flex-wrap gap-x-2 gap-y-1 text-[11px] sm:gap-x-3 sm:text-sm'
             }`}
           >
             <span className="whitespace-nowrap">
@@ -757,8 +757,17 @@ export function GameArenaView({
                   : 'text-indigo-700 dark:text-indigo-400'
               }`}
             >
-              <Clock className={isMobileLandscape ? 'h-3 w-3' : 'h-4 w-4'} />
-              <span>{isMobileLandscape ? formatTimer(secondsLeft) : `Kalan: ${formatTimer(secondsLeft)}`}</span>
+              <Clock className={isMobileLandscape ? 'h-3 w-3' : 'h-3.5 w-3.5 sm:h-4 sm:w-4'} />
+              <span>
+                {isMobileLandscape ? (
+                  formatTimer(secondsLeft)
+                ) : (
+                  <>
+                    <span className="hidden sm:inline">Kalan: </span>
+                    {formatTimer(secondsLeft)}
+                  </>
+                )}
+              </span>
             </span>
           </div>
         ) : mode === 'kesif' ? (
@@ -830,7 +839,7 @@ export function GameArenaView({
               type="button"
               onClick={onToggleDarkMode}
               aria-label={darkMode ? 'Açık moda geç' : 'Koyu moda geç'}
-              className={`inline-flex h-9 items-center gap-2 rounded-lg px-3 text-xs font-semibold transition-all whitespace-nowrap cursor-pointer ${getPastelButtonClass(
+              className={`hidden sm:inline-flex h-9 items-center gap-2 rounded-lg px-3 text-xs font-semibold transition-all whitespace-nowrap cursor-pointer ${getPastelButtonClass(
                 'periwinkle',
                 darkMode
               )}`}
@@ -855,10 +864,10 @@ export function GameArenaView({
       {mode !== 'duzenle' && !useMapOverlayChips && (
         <section
           aria-label="Arama ve havza filtreleri"
-          className="flex flex-wrap items-center justify-between gap-3 rounded-xl border border-slate-200 bg-white px-4 py-2.5 dark:border-slate-800 dark:bg-slate-900"
+          className="flex flex-wrap items-center justify-between gap-2 sm:gap-3 rounded-xl border border-slate-200 bg-white px-3 py-2 sm:px-4 sm:py-2.5 dark:border-slate-800 dark:bg-slate-900"
         >
-          <div className="flex flex-wrap items-center gap-2.5">
-            <div className="relative">
+          <div className="flex min-w-0 flex-1 flex-wrap items-center gap-2 sm:gap-2.5">
+            <div className="relative w-full sm:w-auto">
               <Search
                 aria-hidden="true"
                 className="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-slate-400"
@@ -869,7 +878,7 @@ export function GameArenaView({
                 onChange={(e) => setSearchQuery(e.target.value)}
                 aria-label="Akarsu adı ara"
                 placeholder="Akarsu adı ara..."
-                className="w-48 sm:w-56 rounded-lg border border-slate-200 bg-slate-50 py-1.5 pl-9 pr-3 text-sm text-slate-900 placeholder:text-slate-400 focus:border-sky-500 focus:bg-white focus:outline-none dark:border-slate-700 dark:bg-slate-950 dark:text-slate-100 dark:focus:border-sky-500"
+                className="w-full sm:w-56 rounded-lg border border-slate-200 bg-slate-50 py-1.5 pl-9 pr-3 text-sm text-slate-900 placeholder:text-slate-400 focus:border-sky-500 focus:bg-white focus:outline-none dark:border-slate-700 dark:bg-slate-950 dark:text-slate-100 dark:focus:border-sky-500"
               />
             </div>
 
@@ -886,7 +895,7 @@ export function GameArenaView({
               </div>
             ) : (
               <div
-                className="flex flex-wrap items-center gap-1.5"
+                className="flex w-full sm:w-auto flex-nowrap sm:flex-wrap items-center gap-1.5 overflow-x-auto pb-0.5 sm:overflow-visible sm:pb-0"
                 role="group"
                 aria-label="Havza filtreleri"
               >
@@ -911,7 +920,7 @@ export function GameArenaView({
             )}
           </div>
 
-          <div className="flex items-center gap-3 text-xs text-slate-500 dark:text-slate-400">
+          <div className="hidden sm:flex items-center gap-3 text-xs text-slate-500 dark:text-slate-400">
             <span className="hidden xl:inline">
               {mode === 'eslestirme'
                 ? 'Renkli seçeneklerden kol çıkararak haritadaki akarsuya sürükleyin veya tıklayarak eşleştirin'
@@ -1012,12 +1021,12 @@ export function GameArenaView({
       >
         {({ startArmDrag, draggingItemId, dragHoveredTargetId }) => (
           <div className="space-y-2.5">
-            {/* Top Overflow River Pin Strip (above the map) */}
+            {/* Top Overflow River Pin Strip (Desktop only — mobile uses unified tray below map) */}
             {mode === 'eslestirme' && !useMapOverlayChips && topRivers.length > 0 && (
               <div
                 aria-label="Üst akarsu seçenekleri"
                 data-testid="top-overflow-chips"
-                className="rounded-xl border border-slate-200 bg-white px-2.5 py-2 dark:border-slate-800 dark:bg-slate-900"
+                className="hidden lg:block rounded-xl border border-slate-200 bg-white px-2.5 py-2 dark:border-slate-800 dark:bg-slate-900"
               >
                 <div className="flex flex-wrap items-center justify-center gap-1.5">
                   {topRivers.map((river, idx) => (
@@ -1051,9 +1060,9 @@ export function GameArenaView({
                     : 'items-start lg:grid-cols-1'
               }`}
             >
-              {/* Left River Column (Hidden in mobile landscape — query buttons float neatly over map) */}
+              {/* Left River Column (Desktop only — mobile uses unified tray below map) */}
               {mode === 'eslestirme' && !useMapOverlayChips && (
-                <aside className="rounded-xl border border-slate-200 bg-white p-2 dark:border-slate-800 dark:bg-slate-900">
+                <aside className="hidden lg:block rounded-xl border border-slate-200 bg-white p-2 dark:border-slate-800 dark:bg-slate-900">
                   <div className="mb-1.5 flex items-center justify-between border-b border-slate-100 pb-1.5 dark:border-slate-800">
                     <h2 className="text-[11px] font-bold text-slate-900 dark:text-slate-100">
                       Akarsular (Sol)
@@ -1124,6 +1133,69 @@ export function GameArenaView({
                     onPinHover={setHoveredRiverId}
                   />
                 </div>
+
+                {/* Mobile Portrait Tap-to-Match River Tray (directly below map for simultaneous view) */}
+                {mode === 'eslestirme' && !useMapOverlayChips && (
+                  <div
+                    data-testid="mobile-river-option-tray"
+                    className="lg:hidden rounded-xl border border-slate-200 bg-white p-2.5 shadow-2xs dark:border-slate-800 dark:bg-slate-900"
+                  >
+                    <div className="mb-2 flex flex-wrap items-center justify-between gap-2 border-b border-slate-100 pb-1.5 dark:border-slate-800">
+                      <span className="text-xs font-bold text-slate-900 dark:text-slate-100">
+                        {selectedRiverId
+                          ? `Seçili: ${riversById[selectedRiverId]?.name ?? ''} → Haritadaki numaraya dokun`
+                          : selectedPinId
+                            ? `Seçili Nokta: #${riversById[selectedPinId]?.pinNumber ?? ''} → Aşağıdan akarsuyu seç`
+                            : 'Bir akarsu seçip haritadaki numaraya dokunun'}
+                      </span>
+                      <span className="font-mono text-[11px] font-semibold text-slate-500 tabular-nums dark:text-slate-400">
+                        {matchedIds.size}/{roundRivers.length}
+                      </span>
+                    </div>
+                    <div className="grid max-h-[215px] grid-cols-2 gap-1.5 overflow-y-auto overscroll-contain pr-0.5">
+                      {[...alphabeticalSidebarRivers]
+                        .sort((a, b) => {
+                          const am = matchedIds.has(a.id) ? 1 : 0;
+                          const bm = matchedIds.has(b.id) ? 1 : 0;
+                          if (am !== bm) return am - bm;
+                          return a.name.localeCompare(b.name, 'tr-TR');
+                        })
+                        .map((river, idx) => {
+                          const isMatched = matchedIds.has(river.id);
+                          const isSelected = selectedRiverId === river.id;
+                          const color = riverColorById[river.id] ?? getCalloutColor(idx);
+                          return (
+                            <button
+                              key={river.id}
+                              type="button"
+                              onClick={() => handleSidebarRiverClick(river.id)}
+                              className={`flex min-h-[38px] items-center justify-between gap-1.5 rounded-lg border px-2.5 py-1.5 text-left text-xs font-semibold transition-all cursor-pointer ${
+                                isMatched
+                                  ? 'border-emerald-300 bg-emerald-50/70 text-emerald-800 opacity-65 dark:border-emerald-800 dark:bg-emerald-950/40 dark:text-emerald-300'
+                                  : isSelected
+                                    ? 'border-sky-600 bg-sky-100 text-sky-950 ring-2 ring-sky-400/70 dark:border-sky-400 dark:bg-sky-950 dark:text-sky-100'
+                                    : 'border-slate-200 bg-slate-50/90 text-slate-800 active:scale-[0.98] dark:border-slate-700 dark:bg-slate-800/80 dark:text-slate-100'
+                              }`}
+                            >
+                              <span className="flex min-w-0 items-center gap-1.5">
+                                <span
+                                  aria-hidden="true"
+                                  className="h-2.5 w-2.5 shrink-0 rounded-full"
+                                  style={{ backgroundColor: isMatched ? '#10b981' : color.stroke }}
+                                />
+                                <span className="truncate">{river.name}</span>
+                              </span>
+                              {isMatched && (
+                                <span className="shrink-0 font-mono text-[10px] font-bold text-emerald-700 dark:text-emerald-400">
+                                  #{river.pinNumber}
+                                </span>
+                              )}
+                            </button>
+                          );
+                        })}
+                    </div>
+                  </div>
+                )}
 
                 {/* Round Completion Panel */}
                 {sessionFinished && (mode === 'eslestirme' || mode === 'haritada-bul') && (
@@ -1204,9 +1276,9 @@ export function GameArenaView({
                 )}
               </div>
 
-              {/* Right River Column (Hidden in mobile landscape — query buttons float neatly over map) */}
+              {/* Right River Column (Desktop only — mobile uses unified tray below map) */}
               {mode === 'eslestirme' && !useMapOverlayChips && (
-                <aside className="rounded-xl border border-slate-200 bg-white p-2 dark:border-slate-800 dark:bg-slate-900">
+                <aside className="hidden lg:block rounded-xl border border-slate-200 bg-white p-2 dark:border-slate-800 dark:bg-slate-900">
                   <div className="mb-1.5 flex items-center justify-between border-b border-slate-100 pb-1.5 dark:border-slate-800">
                     <h2 className="text-[11px] font-bold text-slate-900 dark:text-slate-100">
                       Akarsular (Sağ)
@@ -1363,12 +1435,12 @@ export function GameArenaView({
             )}
             </div>
 
-            {/* Bottom Overflow River Pin Strip (below the map; matched items collect at the end here) */}
+            {/* Bottom Overflow River Pin Strip (Desktop only — mobile uses unified tray below map) */}
             {mode === 'eslestirme' && !useMapOverlayChips && bottomRivers.length > 0 && (
               <div
                 aria-label="Alt akarsu seçenekleri"
                 data-testid="bottom-overflow-chips"
-                className="rounded-xl border border-slate-200 bg-white px-2.5 py-2 dark:border-slate-800 dark:bg-slate-900"
+                className="hidden lg:block rounded-xl border border-slate-200 bg-white px-2.5 py-2 dark:border-slate-800 dark:bg-slate-900"
               >
                 <div className="flex flex-wrap items-center justify-center gap-1.5">
                   {bottomRivers.map((river, idx) => (

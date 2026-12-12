@@ -71,6 +71,10 @@ test('isSafeImageSrc and parseImageOverrides accept safe URLs/raster data URIs a
 
   const key = buildImageOverrideKey('/src/assets/images/test.jpg');
   assert.ok(key.startsWith('img::src::'));
+  assert.equal(
+    buildImageOverrideKey('/assets/landforms/namib-colu.jpg?v=20261212'),
+    buildImageOverrideKey('/assets/landforms/namib-colu.jpg')
+  );
 
   const raw = serializeImageOverrides({
     'img::home:hero-cover': {

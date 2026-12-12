@@ -1386,9 +1386,9 @@ export function InteractiveAtlasMap({
         )}
       </div>
 
-      {/* Cartographic Legend Bar (Hidden in compact mobile landscape to maximize map canvas) */}
+      {/* Cartographic Legend Bar (Hidden on narrow portrait phones & mobile landscape to keep map + options visible together) */}
       {!hideChromeForMobileLandscape && (
-        <div className="flex flex-wrap items-center justify-between gap-3 border-t border-slate-100 bg-slate-50/70 px-4 py-2.5 text-xs text-slate-600 dark:border-slate-800 dark:bg-slate-900/60 dark:text-slate-300">
+        <div className="hidden sm:flex flex-wrap items-center justify-between gap-3 border-t border-slate-100 bg-slate-50/70 px-4 py-2.5 text-xs text-slate-600 dark:border-slate-800 dark:bg-slate-900/60 dark:text-slate-300">
           <div className="flex flex-wrap items-center gap-4">
             {config.legendItems.map((item) => (
               <span key={item.label} className="inline-flex items-center gap-1.5">

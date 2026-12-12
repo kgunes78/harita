@@ -52,38 +52,38 @@ export function HomePageView({
   const worldModules = modules.filter((m) => m.scope === 'dunya');
 
   return (
-    <div className="mx-auto max-w-[1440px] px-4 py-8 sm:px-6 lg:px-8 space-y-10">
+    <div className="mx-auto max-w-[1440px] px-3 py-5 sm:px-6 sm:py-8 lg:px-8 space-y-6 sm:space-y-10">
       {/* High-School Focused Editorial Hero */}
-      <section className="grid grid-cols-1 gap-6 lg:grid-cols-12 items-stretch">
+      <section className="grid grid-cols-1 gap-4 sm:gap-6 lg:grid-cols-12 items-stretch">
         <div
           data-section-key="home:hero-copy"
           data-section-label="Giriş Metin Kartı"
-          className="lg:col-span-7 flex flex-col justify-between rounded-xl border border-slate-200 bg-white p-6 sm:p-10 dark:border-slate-800 dark:bg-slate-900"
+          className="lg:col-span-7 flex flex-col justify-between rounded-xl border border-slate-200 bg-white p-5 sm:p-10 dark:border-slate-800 dark:bg-slate-900"
         >
           <div>
             <p className="text-xs font-semibold tracking-wide text-sky-700 dark:text-sky-400">
               Lise Coğrafya Portalı · 9–12. Sınıf · TYT / AYT
             </p>
             <h1
-              className="mt-3 text-3xl sm:text-4xl lg:text-[2.75rem] font-bold tracking-tight text-slate-900 dark:text-white leading-[1.12] max-w-2xl"
+              className="mt-2 sm:mt-3 text-2xl sm:text-4xl lg:text-[2.75rem] font-bold tracking-tight text-slate-900 dark:text-white leading-[1.15] max-w-2xl"
               style={{ textWrap: 'balance' }}
             >
               Türkiye ve Dünya haritalarını ezberlemeden, etkileşimli çalışarak öğren
             </h1>
             <p
               data-edit-key="home:hero-subtitle"
-              className="mt-4 max-w-xl text-base text-slate-600 dark:text-slate-300 leading-relaxed"
+              className="mt-3 sm:mt-4 max-w-xl text-sm sm:text-base text-slate-600 dark:text-slate-300 leading-relaxed"
             >
               Akarsulardan volkanik dağlara, ova ve platolardan çöllere, stratejik kanal ve
               boğazlara kadar 15 temel harita konusunu tek platformda keşfet, öğren.
             </p>
           </div>
 
-          <div className="mt-8 flex flex-wrap items-center gap-3">
+          <div className="mt-5 sm:mt-8 grid grid-cols-1 gap-2.5 sm:flex sm:flex-wrap sm:items-center sm:gap-3">
             <button
               type="button"
               onClick={() => onNavigateTab('turkiye')}
-              className={`inline-flex items-center gap-2 rounded-lg px-5 py-3 text-sm font-semibold transition-all focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-sky-500 whitespace-nowrap cursor-pointer ${getPastelButtonClass(
+              className={`inline-flex min-h-[44px] w-full sm:w-auto items-center justify-center gap-2 rounded-lg px-5 py-2.5 sm:py-3 text-sm font-semibold transition-all focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-sky-500 whitespace-nowrap cursor-pointer ${getPastelButtonClass(
                 'sky'
               )}`}
             >
@@ -93,7 +93,7 @@ export function HomePageView({
             <button
               type="button"
               onClick={() => onNavigateTab('dunya')}
-              className={`inline-flex items-center gap-2 rounded-lg px-5 py-3 text-sm font-semibold transition-all focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-emerald-500 whitespace-nowrap cursor-pointer ${getPastelButtonClass(
+              className={`inline-flex min-h-[44px] w-full sm:w-auto items-center justify-center gap-2 rounded-lg px-5 py-2.5 sm:py-3 text-sm font-semibold transition-all focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-emerald-500 whitespace-nowrap cursor-pointer ${getPastelButtonClass(
                 'mint'
               )}`}
             >
@@ -103,7 +103,7 @@ export function HomePageView({
             <button
               type="button"
               onClick={() => onNavigateTab('sinav')}
-              className={`inline-flex items-center gap-2 rounded-lg px-5 py-3 text-sm font-semibold transition-all focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-violet-500 whitespace-nowrap cursor-pointer ${getPastelButtonClass(
+              className={`inline-flex min-h-[44px] w-full sm:w-auto items-center justify-center gap-2 rounded-lg px-5 py-2.5 sm:py-3 text-sm font-semibold transition-all focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-violet-500 whitespace-nowrap cursor-pointer ${getPastelButtonClass(
                 'lavender'
               )}`}
             >

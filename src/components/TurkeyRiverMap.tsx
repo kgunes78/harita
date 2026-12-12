@@ -909,9 +909,9 @@ export function TurkeyRiverMap({
         )}
       </div>
 
-      {/* Clean Footer Legend (Hidden in compact mobile landscape to maximize map size) */}
+      {/* Clean Footer Legend (Hidden on small portrait phones & mobile landscape to maximize map + tray visibility) */}
       {!hideHeaderForMobileLandscape && (
-        <div className="flex flex-wrap items-center justify-between gap-3 border-t border-slate-200 bg-slate-50/70 px-4 py-2 text-xs text-slate-600 dark:border-slate-800 dark:bg-slate-900/60 dark:text-slate-400">
+        <div className="hidden sm:flex flex-wrap items-center justify-between gap-3 border-t border-slate-200 bg-slate-50/70 px-4 py-2 text-xs text-slate-600 dark:border-slate-800 dark:bg-slate-900/60 dark:text-slate-400">
           {editorMode ? (
             <>
               <div className="flex flex-wrap items-center gap-4">

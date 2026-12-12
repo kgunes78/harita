@@ -33,6 +33,11 @@ export function isSafeImageSrc(raw: unknown): raw is string {
   }
 }
 
+function stripLocalAssetCacheVersion(pathWithSearch: string): string {
+  if (!pathWithSearch.startsWith('/assets/')) return pathWithSearch;
+  return pathWithSearch.replace(/\?v=[^&#]+$/, '');
+}
+
 export function normalizeImageSourceForKey(src: string): string {
   const trimmed = src.trim();
   if (trimmed.startsWith('http://') || trimmed.startsWith('https://')) {
@@ -42,14 +47,14 @@ export function normalizeImageSourceForKey(src: string): string {
         typeof window !== 'undefined' &&
         u.origin === window.location.origin
       ) {
-        return `${u.pathname}${u.search}`;
+        return stripLocalAssetCacheVersion(`${u.pathname}${u.search}`);
       }
       return u.href;
     } catch {
       return trimmed;
     }
   }
-  return trimmed;
+  return stripLocalAssetCacheVersion(trimmed);
 }
 
 export function buildImageOverrideKey(originalSrc: string): string {

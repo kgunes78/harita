@@ -36,7 +36,7 @@ export function useMobileLandscapeContext(): MobileLandscapeContextValue {
   return useContext(MobileLandscapeContext);
 }
 
-const PORTRAIT_PREF_KEY = 'cografya-mobile-prefer-portrait';
+const LANDSCAPE_OPT_IN_KEY = 'cografya-mobile-force-landscape';
 
 function readViewportSize(): { width: number; height: number } {
   if (typeof window === 'undefined') {
@@ -67,12 +67,15 @@ function attemptNativeOrientationLock(): void {
 
 export function useMobileLandscape(): MobileLandscapeContextValue {
   const [viewport, setViewport] = useState(readViewportSize);
+  // Default to natural upright portrait mode on phones so navigation, scrolling,
+  // and keyboards feel native; users can still tap "Yatay" or rotate their phone
+  // physically for full-screen landscape map play.
   const [userPreferPortrait, setUserPreferPortrait] = useState<boolean>(() => {
-    if (typeof window === 'undefined') return false;
+    if (typeof window === 'undefined') return true;
     try {
-      return window.sessionStorage.getItem(PORTRAIT_PREF_KEY) === '1';
+      return window.sessionStorage.getItem(LANDSCAPE_OPT_IN_KEY) !== '1';
     } catch {
-      return false;
+      return true;
     }
   });
 
@@ -101,7 +104,7 @@ export function useMobileLandscape(): MobileLandscapeContextValue {
     [viewport.width, viewport.height, userPreferPortrait]
   );
 
-  // Best-effort native Screen Orientation lock when opened on a mobile phone
+  // Best-effort native Screen Orientation lock when user explicitly toggles Yatay
   useEffect(() => {
     if (orientation.isAutoRotatedLandscape) {
       attemptNativeOrientationLock();
@@ -139,9 +142,9 @@ export function useMobileLandscape(): MobileLandscapeContextValue {
       const next = !prev;
       try {
         if (next) {
-          window.sessionStorage.setItem(PORTRAIT_PREF_KEY, '1');
+          window.sessionStorage.removeItem(LANDSCAPE_OPT_IN_KEY);
         } else {
-          window.sessionStorage.removeItem(PORTRAIT_PREF_KEY);
+          window.sessionStorage.setItem(LANDSCAPE_OPT_IN_KEY, '1');
           attemptNativeOrientationLock();
         }
       } catch {

@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
-import { Mail } from 'lucide-react';
+import { Globe2, GraduationCap, Home, Mail, Map as MapIcon } from 'lucide-react';
 import type {
   AtlasModuleData,
   AtlasModuleId,
@@ -1389,7 +1389,7 @@ export default function App() {
           data-section-key="global:footer"
           data-section-label="Alt Bilgi (Footer)"
           className={`${
-            mobileLandscape.isMobileLandscape ? 'mt-4' : 'mt-12'
+            mobileLandscape.isMobileLandscape ? 'mt-4' : 'mt-12 pb-16 md:pb-0'
           } border-t border-slate-200 bg-white dark:border-slate-800 dark:bg-slate-950`}
         >
           <div
@@ -1476,6 +1476,74 @@ export default function App() {
             </div>
           </div>
         </footer>
+
+        {/* Mobile Portrait Bottom Quick-Navigation Bar */}
+        {!mobileLandscape.isMobileLandscape && !(isAdminAuthenticated && textEditMode) && (
+          <nav
+            aria-label="Alt mobil gezinme"
+            data-testid="mobile-bottom-nav"
+            className="fixed inset-x-0 bottom-0 z-30 border-t border-slate-200/90 bg-white/95 pb-[env(safe-area-inset-bottom)] backdrop-blur-md md:hidden dark:border-slate-800 dark:bg-slate-950/95"
+          >
+            <div className="grid grid-cols-4">
+              {(
+                [
+                  {
+                    id: 'anasayfa' as PlatformTab,
+                    label: 'Anasayfa',
+                    icon: Home,
+                    active: activeTab === 'anasayfa',
+                  },
+                  {
+                    id: 'turkiye' as PlatformTab,
+                    label: 'Türkiye',
+                    icon: MapIcon,
+                    active:
+                      activeTab === 'turkiye' ||
+                      activeTab === 'oyun' ||
+                      (activeTab === 'atlas' &&
+                        allModulesById[activeAtlasModuleId]?.scope === 'turkiye'),
+                  },
+                  {
+                    id: 'dunya' as PlatformTab,
+                    label: 'Dünya',
+                    icon: Globe2,
+                    active:
+                      activeTab === 'dunya' ||
+                      (activeTab === 'atlas' &&
+                        allModulesById[activeAtlasModuleId]?.scope === 'dunya'),
+                  },
+                  {
+                    id: 'sinav' as PlatformTab,
+                    label: 'Sınavlar',
+                    icon: GraduationCap,
+                    active: activeTab === 'sinav',
+                  },
+                ]
+              ).map((item) => {
+                const Icon = item.icon;
+                return (
+                  <button
+                    key={item.id}
+                    type="button"
+                    onClick={() => {
+                      setActiveTab(item.id);
+                      scrollAppToTop();
+                    }}
+                    aria-current={item.active ? 'page' : undefined}
+                    className={`flex min-h-[54px] flex-col items-center justify-center gap-0.5 px-1 py-1.5 text-[11px] font-semibold transition-colors cursor-pointer ${
+                      item.active
+                        ? 'text-sky-700 dark:text-sky-400'
+                        : 'text-slate-500 hover:text-slate-800 dark:text-slate-400 dark:hover:text-slate-200'
+                    }`}
+                  >
+                    <Icon className={`h-5 w-5 ${item.active ? 'stroke-[2.3]' : 'stroke-[1.9]'}`} />
+                    <span>{item.label}</span>
+                  </button>
+                );
+              })}
+            </div>
+          </nav>
+        )}
       </div>
     </MobileLandscapeContext.Provider>
   );
