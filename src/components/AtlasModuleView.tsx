@@ -116,6 +116,8 @@ interface AtlasModuleViewProps {
   onSelectModule: (moduleId: AtlasModuleId) => void;
   onOpenExamCenter?: () => void;
   onOpenAdminPanel?: () => void;
+  liveSyncRevision?: number;
+  onAtlasEditsPersisted?: () => void;
 }
 
 const MODE_LABELS: { id: GameMode; label: string; icon: typeof Compass }[] = [
@@ -143,6 +145,8 @@ export function AtlasModuleView({
   onSelectModule,
   onOpenExamCenter,
   onOpenAdminPanel,
+  liveSyncRevision = 0,
+  onAtlasEditsPersisted,
 }: AtlasModuleViewProps) {
   const { isMobileLandscape } = useMobileLandscapeContext();
   const baseMapConfig =
@@ -224,6 +228,16 @@ export function AtlasModuleView({
   const [editUndoStack, setEditUndoStack] = useState<
     Record<string, AtlasFeatureOverride>[]
   >([]);
+
+  useEffect(() => {
+    if (liveSyncRevision <= 0 || typeof window === 'undefined') return;
+    const store = parseCustomAtlasEdits(
+      window.localStorage.getItem(ATLAS_PINS_STORAGE_KEY)
+    );
+    const nextSaved = store[module.id] ?? {};
+    setSavedEdits(nextSaved);
+    setDraftEdits(nextSaved);
+  }, [liveSyncRevision, module.id]);
   const [editorSelectedEntryId, setEditorSelectedEntryId] = useState<string | null>(
     () => effectiveEntries[0]?.id ?? null
   );
@@ -699,6 +713,7 @@ export function AtlasModuleView({
       }
       window.localStorage.setItem(ATLAS_PINS_STORAGE_KEY, JSON.stringify(store));
       setSavedEdits(draftEdits);
+      onAtlasEditsPersisted?.();
       setSaveToast('Harita düzenlemesi kaydedildi! Tüm oyun modlarında ve sayfa yenilendiğinde korunacaktır.');
     } catch {
       setSaveToast('Kaydetme sırasında tarayıcı depolama hatası oluştu.');

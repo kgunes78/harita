@@ -2660,7 +2660,7 @@ export const ATLAS_MODULES: AtlasModuleData[] = [
     shortSubtitle: 'Şekilsel ve işlevsel bölgeler: iklim kuşakları, biyomlar, sanayi ve afet haritaları',
     gradeTag: '9–11. Sınıf · TYT/AYT',
     itemCountLabel: '10 Kritik Coğrafi Bölge',
-    coverImage: '/assets/landforms/sahra-col-kusagi.jpg',
+    coverImage: '/assets/covers/dunya-onemli-bolgeleri-cover.jpg',
     intro:
       'Yeryüzündeki doğal (iklim, bitki örtüsü, deprem) ve beşerî (yoğun nüfus, sanayi, enerji) bölgelerin harita üzerindeki yerlerini bilmek TYT ve AYT coğrafya sorularının yarısından fazlasını doğrudan çözer.',
     categories: ['Doğal & İklim Bölgeleri', 'Beşerî & Ekonomik Bölgeler', 'Tektonik & Afet Kuşakları'],

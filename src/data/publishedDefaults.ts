@@ -8,11 +8,11 @@ import type { HiddenBlockMap, TextOverrideMap } from '../utils/textOverrides';
 type NonRiverAtlasModuleId = Exclude<BuiltInAtlasModuleId, 'turkiye-akarsulari'>;
 
 /**
- * Published default overrides exported from Admin Panel on 2026-12-11T17:22:55.533Z.
+ * Published default overrides exported from Admin Panel on 2026-12-12T14:20:17.015Z.
  * Baked into source defaults so every fresh visitor sees the updated maps,
- * texts, and layout without relying on browser localStorage.
+ * cover images, texts, and layout without relying on browser localStorage.
  */
-export const PUBLISHED_DEFAULTS_VERSION = '2026-12-11T17:22:55.533Z';
+export const PUBLISHED_DEFAULTS_VERSION = "2026-12-12T14:20:17.015Z";
 
 export const PUBLISHED_DEFAULT_TEXT_OVERRIDES: TextOverrideMap = {
   "anasayfa::p::jnib5g": "40 akarsu, 22 göl, 32 kıvrım-kırık dağı, 12 volkanik dağ, 20 ova, 13 plato ve 21 körfez-yarımadayla Türkiye’nin  fiziki coğrafyasını  haritalar üzerinde oynayarak öğrenin.",

@@ -367,7 +367,7 @@ export function createCloudflareAdminHandler(
     }
   };
 
-  return async function handleCloudflareAdminRequest(
+  async function handleCloudflareAdminRequest(
     req: Request,
     env: CloudflareAdminEnv = {}
   ): Promise<Response> {
@@ -591,5 +591,17 @@ export function createCloudflareAdminHandler(
     }
 
     return jsonResponse({ message: 'Not found' }, 404);
+  }
+
+  handleCloudflareAdminRequest.verifyRequest = async (
+    req: Request,
+    env: CloudflareAdminEnv = {}
+  ): Promise<boolean> => {
+    const source = getActiveSource(env);
+    if (source === 'unconfigured') return false;
+    const session = await verifySessionToken(extractBearerToken(req), env);
+    return session !== null;
   };
+
+  return handleCloudflareAdminRequest;
 }

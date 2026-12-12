@@ -5,6 +5,9 @@
 /api/admin/*
   Cache-Control: no-store
 
+/api/site-state
+  Cache-Control: no-store
+
 /assets/*
   Cache-Control: public, max-age=86400
 

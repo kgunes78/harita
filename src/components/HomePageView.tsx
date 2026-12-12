@@ -120,7 +120,7 @@ export function HomePageView({
         >
           {!heroImgFailed ? (
             <img
-              src="/src/assets/images/hero_atlas_geography_1795893173771.jpg"
+              src="/assets/covers/home-hero-cover.jpg"
               alt="Türkiye ve Dünya fiziki coğrafyasını yansıtan dağlar, göller ve kıyı vadileri"
               data-image-key="home:hero-cover"
               data-image-label="Anasayfa Kapak Görseli"

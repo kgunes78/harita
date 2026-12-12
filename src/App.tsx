@@ -93,6 +93,11 @@ import {
   PUBLISHED_DEFAULT_TEXT_OVERRIDES,
   PUBLISHED_DEFAULTS_VERSION,
 } from './data/publishedDefaults';
+import {
+  ATLAS_PINS_STORAGE_KEY,
+  parseCustomAtlasEdits,
+} from './utils/atlasMapEngine';
+import type { LiveSiteStateApiResponse } from './utils/siteStateSync';
 
 const PUBLISHED_DEFAULTS_VERSION_STORAGE_KEY = 'co-published-defaults-version';
 
@@ -155,6 +160,23 @@ export default function App() {
   const [adminToken, setAdminToken] = useState<string | null>(null);
   const [adminPinSource, setAdminPinSource] = useState<AdminPinSource>('unconfigured');
   const isAdminAuthenticated = adminToken !== null;
+
+  // Live Cloudflare KV / server persistence state
+  const [liveSyncStatus, setLiveSyncStatus] = useState<{
+    configured: boolean | null;
+    syncing: boolean;
+    lastSyncedAtIso: string | null;
+    error: string | null;
+  }>({
+    configured: null,
+    syncing: false,
+    lastSyncedAtIso: null,
+    error: null,
+  });
+  const [liveAtlasSyncVersion, setLiveAtlasSyncVersion] = useState(0);
+  const [atlasEditsDirtyTick, setAtlasEditsDirtyTick] = useState(0);
+  const hasHydratedRemoteRef = useRef(false);
+  const skipAutoSyncSnapshotRef = useRef<string | null>(null);
 
   const scrollAppToTop = useCallback(() => {
     if (mobileLandscape.isAutoRotatedLandscape && shellRef.current) {
@@ -597,6 +619,170 @@ export default function App() {
     }
   }, [imageOverrides]);
 
+  const buildCurrentLivePayload = useCallback(() => {
+    const atlasEdits =
+      typeof window !== 'undefined'
+        ? parseCustomAtlasEdits(
+            window.localStorage.getItem(ATLAS_PINS_STORAGE_KEY)
+          )
+        : {};
+    return {
+      version: 1 as const,
+      textOverrides,
+      hiddenBlocks,
+      imageOverrides,
+      riverGeometry: savedGeometry,
+      atlasEdits,
+      riverCatalogOverrides,
+      atlasCatalogOverrides,
+      customModules,
+    };
+  }, [
+    textOverrides,
+    hiddenBlocks,
+    imageOverrides,
+    savedGeometry,
+    riverCatalogOverrides,
+    atlasCatalogOverrides,
+    customModules,
+    atlasEditsDirtyTick,
+  ]);
+
+  const publishLiveSiteState = useCallback(async (): Promise<boolean> => {
+    if (!adminToken) return false;
+    const payload = buildCurrentLivePayload();
+    setLiveSyncStatus((prev) => ({ ...prev, syncing: true, error: null }));
+    try {
+      const res = await fetch('/api/site-state', {
+        method: 'PUT',
+        headers: {
+          'Content-Type': 'application/json',
+          Authorization: `Bearer ${adminToken}`,
+        },
+        body: JSON.stringify(payload),
+      });
+      const data = (await res.json().catch(() => ({}))) as {
+        ok?: boolean;
+        configured?: boolean;
+        updatedAtIso?: string;
+        errorCode?: string;
+        message?: string;
+      };
+      if (!res.ok) {
+        setLiveSyncStatus((prev) => ({
+          ...prev,
+          configured:
+            data.errorCode === 'kv_not_configured' ? false : prev.configured,
+          syncing: false,
+          error:
+            data.message ?? 'Canlı veritabanına kaydedilirken bir hata oluştu.',
+        }));
+        return false;
+      }
+      setLiveSyncStatus({
+        configured: true,
+        syncing: false,
+        lastSyncedAtIso: data.updatedAtIso ?? new Date().toISOString(),
+        error: null,
+      });
+      return true;
+    } catch {
+      setLiveSyncStatus((prev) => ({
+        ...prev,
+        syncing: false,
+        error: 'Canlı sunucuya bağlanılamadı.',
+      }));
+      return false;
+    }
+  }, [adminToken, buildCurrentLivePayload]);
+
+  // Hydrate published live state from Cloudflare KV / backend on startup
+  useEffect(() => {
+    let cancelled = false;
+    (async () => {
+      try {
+        const res = await fetch('/api/site-state', { cache: 'no-store' });
+        if (!res.ok || cancelled) return;
+        const data = (await res.json()) as LiveSiteStateApiResponse;
+        if (cancelled) return;
+
+        setLiveSyncStatus((prev) => ({
+          ...prev,
+          configured: Boolean(data.configured),
+          lastSyncedAtIso: data.updatedAtIso ?? null,
+          error: null,
+        }));
+
+        if (data.state) {
+          const remote = data.state;
+          skipAutoSyncSnapshotRef.current = JSON.stringify({
+            version: 1,
+            textOverrides: remote.textOverrides,
+            hiddenBlocks: remote.hiddenBlocks,
+            imageOverrides: remote.imageOverrides,
+            riverGeometry: remote.riverGeometry,
+            atlasEdits: remote.atlasEdits,
+            riverCatalogOverrides: remote.riverCatalogOverrides,
+            atlasCatalogOverrides: remote.atlasCatalogOverrides,
+            customModules: remote.customModules,
+          });
+          setTextOverrides(remote.textOverrides);
+          setHiddenBlocks(remote.hiddenBlocks);
+          setImageOverrides(remote.imageOverrides);
+          setSavedGeometry(remote.riverGeometry);
+          setCustomGeometry(remote.riverGeometry);
+          setRiverCatalogOverrides(remote.riverCatalogOverrides);
+          setAtlasCatalogOverrides(remote.atlasCatalogOverrides);
+          setCustomModules(remote.customModules);
+          try {
+            window.localStorage.setItem(
+              CUSTOM_MAP_STORAGE_KEY,
+              JSON.stringify(remote.riverGeometry)
+            );
+            window.localStorage.setItem(
+              ATLAS_PINS_STORAGE_KEY,
+              JSON.stringify(remote.atlasEdits)
+            );
+          } catch {
+            // Ignore storage quota errors
+          }
+          setLiveAtlasSyncVersion((v) => v + 1);
+        }
+      } catch {
+        // Fallback silently to built-in defaults + localStorage
+      } finally {
+        hasHydratedRemoteRef.current = true;
+      }
+    })();
+    return () => {
+      cancelled = true;
+    };
+  }, []);
+
+  // Auto-publish changes to live Cloudflare KV whenever an authenticated admin edits content
+  useEffect(() => {
+    if (!isAdminAuthenticated || !adminToken) return;
+    if (liveSyncStatus.configured !== true) return;
+    if (!hasHydratedRemoteRef.current) return;
+
+    const currentSnapshot = JSON.stringify(buildCurrentLivePayload());
+    if (skipAutoSyncSnapshotRef.current === currentSnapshot) {
+      return;
+    }
+    skipAutoSyncSnapshotRef.current = currentSnapshot;
+
+    const timer = window.setTimeout(() => {
+      void publishLiveSiteState();
+    }, 450);
+    return () => window.clearTimeout(timer);
+  }, [
+    isAdminAuthenticated,
+    adminToken,
+    liveSyncStatus.configured,
+    buildCurrentLivePayload,
+    publishLiveSiteState,
+  ]);
+
   const handleSaveTextOverride = useCallback((key: string, nextValue: string) => {
     setTextOverrides((prev) => ({ ...prev, [key]: nextValue }));
   }, []);
@@ -812,6 +998,8 @@ export default function App() {
       } catch {
         // Ignore storage errors
       }
+      setLiveAtlasSyncVersion((v) => v + 1);
+      setAtlasEditsDirtyTick((v) => v + 1);
     },
     []
   );
@@ -1049,6 +1237,8 @@ export default function App() {
                   setActiveTab('admin');
                   scrollAppToTop();
                 }}
+                liveSyncRevision={liveAtlasSyncVersion}
+                onAtlasEditsPersisted={() => setAtlasEditsDirtyTick((v) => v + 1)}
               />
             );
           })()}
@@ -1184,6 +1374,12 @@ export default function App() {
                   }
                 }}
                 onRestoreBackup={handleRestoreAdminBackup}
+                onAtlasEditsChanged={() => {
+                  setLiveAtlasSyncVersion((v) => v + 1);
+                  setAtlasEditsDirtyTick((v) => v + 1);
+                }}
+                liveSyncStatus={liveSyncStatus}
+                onPublishLiveSiteState={publishLiveSiteState}
                 onLogout={handleAdminLogout}
               />
             ))}

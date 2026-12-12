@@ -1,6 +1,8 @@
 import { useMemo, useRef, useState } from 'react';
 import {
   Check,
+  Cloud,
+  CloudOff,
   Download,
   Eye,
   FileText,
@@ -11,6 +13,7 @@ import {
   Map as MapIcon,
   Pencil,
   Plus,
+  RefreshCw,
   RotateCcw,
   Save,
   Search,
@@ -65,7 +68,7 @@ const HOME_COVER_SLOTS: ManagedCoverSlot[] = [
     key: 'img::home:hero-cover',
     label: 'Anasayfa Kapak Görseli',
     group: 'Anasayfa',
-    defaultSrc: '/src/assets/images/hero_atlas_geography_1795893173771.jpg',
+    defaultSrc: '/assets/covers/home-hero-cover.jpg',
   },
   {
     key: 'img::home:turkey-cover',
@@ -122,6 +125,14 @@ interface AdminPanelViewProps {
     riverGeometry: Record<string, RiverGeometry>;
     atlasEdits: Record<string, Record<string, AtlasFeatureOverride>>;
   }) => void;
+  onAtlasEditsChanged?: () => void;
+  liveSyncStatus?: {
+    configured: boolean | null;
+    syncing: boolean;
+    lastSyncedAtIso: string | null;
+    error: string | null;
+  };
+  onPublishLiveSiteState?: () => Promise<boolean>;
   onLogout: () => void;
 }
 
@@ -179,6 +190,9 @@ export function AdminPanelView({
   onResetAllPageEdits,
   onResetRiverGeometryAll,
   onRestoreBackup,
+  onAtlasEditsChanged,
+  liveSyncStatus,
+  onPublishLiveSiteState,
   onLogout,
 }: AdminPanelViewProps) {
   const [activeTab, setActiveTab] = useState<AdminSectionTab>('sayfa');
@@ -442,6 +456,7 @@ export function AdminPanelView({
       delete store[moduleId];
       window.localStorage.setItem(ATLAS_PINS_STORAGE_KEY, JSON.stringify(store));
       setAtlasEditsVersion((v) => v + 1);
+      onAtlasEditsChanged?.();
     }
     setResetMapConfirmId(null);
   };
@@ -451,6 +466,7 @@ export function AdminPanelView({
     if (typeof window !== 'undefined') {
       window.localStorage.removeItem(ATLAS_PINS_STORAGE_KEY);
       setAtlasEditsVersion((v) => v + 1);
+      onAtlasEditsChanged?.();
     }
     setConfirmResetMaps(false);
     setBackupNotice({
@@ -681,6 +697,65 @@ export function AdminPanelView({
             </p>
           </div>
         </div>
+
+        {/* Live Cloud Sync Banner (Admin-Only) */}
+        {liveSyncStatus && (
+          <div
+            data-testid="admin-live-sync-banner"
+            className={`mt-4 flex flex-wrap items-center justify-between gap-3 rounded-xl border px-4 py-3 text-xs ${
+              liveSyncStatus.configured
+                ? 'border-emerald-200 bg-emerald-50/80 text-emerald-950 dark:border-emerald-900/70 dark:bg-emerald-950/35 dark:text-emerald-100'
+                : liveSyncStatus.configured === false
+                  ? 'border-amber-200 bg-amber-50/85 text-amber-950 dark:border-amber-900/70 dark:bg-amber-950/35 dark:text-amber-100'
+                  : 'border-slate-200 bg-slate-50 text-slate-700 dark:border-slate-800 dark:bg-slate-950/60 dark:text-slate-300'
+            }`}
+          >
+            <div className="flex items-start gap-2.5">
+              {liveSyncStatus.configured ? (
+                <Cloud className="mt-0.5 h-4 w-4 shrink-0 text-emerald-600 dark:text-emerald-400" />
+              ) : (
+                <CloudOff className="mt-0.5 h-4 w-4 shrink-0 text-amber-600 dark:text-amber-400" />
+              )}
+              <div>
+                <p className="font-semibold">
+                  {liveSyncStatus.configured
+                    ? 'Canlı Veritabanı Aktif — Değişiklikler Anında Herkese Yansır'
+                    : liveSyncStatus.configured === false
+                      ? 'Canlı Veritabanı (Cloudflare KV) Henüz Bağlı Değil'
+                      : 'Canlı veritabanı durumu kontrol ediliyor...'}
+                </p>
+                <p className="mt-0.5 text-[11px] opacity-85">
+                  {liveSyncStatus.error
+                    ? liveSyncStatus.error
+                    : liveSyncStatus.configured
+                      ? liveSyncStatus.syncing
+                        ? 'Değişiklikler canlı sunucuya kaydediliyor...'
+                        : liveSyncStatus.lastSyncedAtIso
+                          ? `Son canlı kayıt: ${new Date(liveSyncStatus.lastSyncedAtIso).toLocaleString('tr-TR')}`
+                          : 'Yaptığınız tüm metin, görsel ve harita düzenlemeleri otomatik olarak canlıya kaydedilir.'
+                      : 'Cloudflare Workers panelinden SITE_STATE adında bir KV Namespace bağladığınızda tüm düzenlemeler GitHub gerekmeden anında yayınlanır.'}
+                </p>
+              </div>
+            </div>
+
+            {liveSyncStatus.configured && onPublishLiveSiteState && (
+              <button
+                type="button"
+                data-testid="publish-live-state-btn"
+                disabled={liveSyncStatus.syncing}
+                onClick={() => void onPublishLiveSiteState()}
+                className="inline-flex items-center gap-1.5 rounded-lg bg-emerald-700 px-3 py-1.5 text-xs font-semibold text-white transition-colors hover:bg-emerald-800 disabled:opacity-60 cursor-pointer"
+              >
+                <RefreshCw
+                  className={`h-3.5 w-3.5 ${liveSyncStatus.syncing ? 'animate-spin' : ''}`}
+                />
+                <span>
+                  {liveSyncStatus.syncing ? 'Yayınlanıyor...' : 'Şimdi Canlıya Eşitle'}
+                </span>
+              </button>
+            )}
+          </div>
+        )}
       </section>
 
       {/* Admin Sub-Navigation Tabs */}
