@@ -89,6 +89,7 @@ import {
   type TextOverrideMap,
 } from './utils/textOverrides';
 import {
+  PUBLISHED_DEFAULT_ATLAS_CATALOG_OVERRIDES,
   PUBLISHED_DEFAULT_HIDDEN_BLOCKS,
   PUBLISHED_DEFAULT_TEXT_OVERRIDES,
   PUBLISHED_DEFAULTS_VERSION,
@@ -97,7 +98,10 @@ import {
   ATLAS_PINS_STORAGE_KEY,
   parseCustomAtlasEdits,
 } from './utils/atlasMapEngine';
-import type { LiveSiteStateApiResponse } from './utils/siteStateSync';
+import {
+  shouldApplyRemoteSiteState,
+  type LiveSiteStateApiResponse,
+} from './utils/siteStateSync';
 
 const PUBLISHED_DEFAULTS_VERSION_STORAGE_KEY = 'co-published-defaults-version';
 
@@ -288,10 +292,24 @@ export default function App() {
 
   const [atlasCatalogOverrides, setAtlasCatalogOverrides] =
     useState<AtlasCatalogOverridesMap>(() => {
-      if (typeof window === 'undefined') return {};
-      return parseAtlasCatalogOverrides(
-        window.localStorage.getItem(ATLAS_CATALOG_STORAGE_KEY)
+      if (typeof window === 'undefined') {
+        return { ...PUBLISHED_DEFAULT_ATLAS_CATALOG_OVERRIDES };
+      }
+      const raw = window.localStorage.getItem(ATLAS_CATALOG_STORAGE_KEY);
+      if (raw === null) {
+        return { ...PUBLISHED_DEFAULT_ATLAS_CATALOG_OVERRIDES };
+      }
+      const parsed = parseAtlasCatalogOverrides(raw);
+      const storedVersion = window.localStorage.getItem(
+        PUBLISHED_DEFAULTS_VERSION_STORAGE_KEY
       );
+      if (
+        Object.keys(parsed).length === 0 &&
+        storedVersion !== PUBLISHED_DEFAULTS_VERSION
+      ) {
+        return { ...PUBLISHED_DEFAULT_ATLAS_CATALOG_OVERRIDES };
+      }
+      return parsed;
     });
 
   const [customModules, setCustomModules] = useState<CustomModuleRecord[]>(() => {
@@ -713,7 +731,13 @@ export default function App() {
           error: null,
         }));
 
-        if (data.state) {
+        if (
+          data.state &&
+          shouldApplyRemoteSiteState(
+            data.state.updatedAtIso,
+            PUBLISHED_DEFAULTS_VERSION
+          )
+        ) {
           const remote = data.state;
           skipAutoSyncSnapshotRef.current = JSON.stringify({
             version: 1,

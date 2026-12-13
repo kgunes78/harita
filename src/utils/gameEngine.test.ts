@@ -17,23 +17,32 @@ import { LEARNING_UNITS } from '../data/curriculum';
 import { ATLAS_MODULES, ATLAS_MODULES_BY_ID } from '../data/atlasModules';
 import { ATLAS_MAP_CONFIGS } from '../data/atlasMapFeatures';
 import {
+  PUBLISHED_DEFAULT_ATLAS_CATALOG_OVERRIDES,
   PUBLISHED_DEFAULT_ATLAS_EDITS,
   PUBLISHED_DEFAULT_HIDDEN_BLOCKS,
   PUBLISHED_DEFAULT_RIVER_GEOMETRY,
   PUBLISHED_DEFAULT_TEXT_OVERRIDES,
 } from '../data/publishedDefaults';
 import {
+  EDITOR_MAX_ZOOM,
   WORLD_MAP_HEIGHT,
   WORLD_MAP_WIDTH,
+  appendAtlasLineBranch,
+  computeAtlasEditorVisualMetrics,
   getWorldBaseMapData,
   insertAtlasLineVertex,
   moveAtlasLineVertex,
+  moveAtlasPinOnly,
   parseCustomAtlasEdits,
   parseCustomAtlasPins,
   projectFeaturePoint,
+  removeAtlasLineBranch,
   removeAtlasLineVertex,
+  replaceAtlasLineBranches,
   scaleAtlasZoneByFactor,
   scaleAtlasZoneFromHandle,
+  simplifyAtlasSvgPoints,
+  stepMapZoom,
   subdivideLongestAtlasLine,
   translateAtlasFeatureSvgDelta,
 } from './atlasMapEngine';
@@ -744,4 +753,117 @@ test('published admin backup defaults are permanently baked into built-in rivers
       }
     }
   }
+
+  assert.deepEqual(
+    PUBLISHED_DEFAULT_ATLAS_CATALOG_OVERRIDES['dunya-akarsulari']?.deletedIds,
+    ['murray', 'firat-nehri', 'dicle-nehri']
+  );
+  assert.ok(PUBLISHED_DEFAULT_ATLAS_EDITS['dunya-akarsulari']?.kongo);
+  assert.ok(PUBLISHED_DEFAULT_ATLAS_EDITS['dunya-akarsulari']?.nijer);
+  assert.ok(PUBLISHED_DEFAULT_ATLAS_EDITS['dunya-akarsulari']?.dinyester);
 });
+
+test('atlas linear branch drawing helpers simplify, append, remove, and replace branches cleanly', () => {
+  const simplified = simplifyAtlasSvgPoints(
+    [
+      [100, 100],
+      [102, 101],
+      [120, 100],
+      [121, 102],
+      [145, 110],
+    ],
+    14
+  );
+  assert.deepEqual(simplified, [
+    [100, 100],
+    [120, 100],
+    [145, 110],
+  ]);
+
+  const main: [number, number][][] = [
+    [
+      [10, 20],
+      [30, 40],
+    ],
+  ];
+  const withBranch = appendAtlasLineBranch(main, [
+    [15, 25],
+    [25, 35],
+    [35, 45],
+  ]);
+  assert.equal(withBranch.length, 2);
+
+  // Removing the second branch restores 1 branch; removing the last remaining branch is a safe no-op
+  const afterRemove = removeAtlasLineBranch(withBranch, 1);
+  assert.equal(afterRemove.length, 1);
+  assert.equal(removeAtlasLineBranch(afterRemove, 0).length, 1);
+
+  const replaced = replaceAtlasLineBranches([
+    [50, 60],
+    [70, 80],
+  ]);
+  assert.deepEqual(replaced, [
+    [
+      [50, 60],
+      [70, 80],
+    ],
+  ]);
+});
+
+test('atlas editor thin line metrics scale down smoothly with zoom and moveAtlasPinOnly preserves lines', () => {
+  const worldScale = 1949 / 1200;
+  const m1 = computeAtlasEditorVisualMetrics(worldScale, 1);
+  const m2 = computeAtlasEditorVisualMetrics(worldScale, 2.25);
+
+  assert.ok(m1.selectedLineStroke <= 2.1, `Expected thin selected stroke <= 2.1, got ${m1.selectedLineStroke}`);
+  assert.ok(m1.unselectedLineStroke < m1.selectedLineStroke);
+  assert.ok(m2.selectedLineStroke < m1.selectedLineStroke, 'Zooming in should thin SVG stroke to stay crisp');
+  assert.ok(m2.vertexRadius < m1.vertexRadius, 'Zooming in should shrink vertex radius proportionally');
+
+  const existingOverride = {
+    coords: [500, 400] as [number, number],
+    lines: [
+      [
+        [480, 380] as [number, number],
+        [520, 420] as [number, number],
+      ],
+    ],
+  };
+  const movedPin = moveAtlasPinOnly(existingOverride, [610, 445]);
+  assert.deepEqual(movedPin.coords, [610, 445]);
+  assert.deepEqual(movedPin.lines, existingOverride.lines, 'Moving pin must keep drawn river lines unchanged');
+});
+
+test('editor zoom supports progressive magnification up to 800% and keeps deep-zoom strokes crisp', () => {
+  assert.equal(EDITOR_MAX_ZOOM, 8);
+
+  let z = 1;
+  const stops: number[] = [z];
+  for (let i = 0; i < 12; i++) {
+    z = stepMapZoom(z, 'in', { editorMode: true, maxZoom: EDITOR_MAX_ZOOM });
+    stops.push(z);
+  }
+  assert.equal(stops[1], 1.5);
+  assert.equal(stops[4], 3);
+  assert.equal(stops[5], 4);
+  assert.equal(stops[9], 8);
+  assert.equal(stops[stops.length - 1], 8, 'Editor zoom must clamp cleanly at 800%');
+
+  const downFrom8 = stepMapZoom(8, 'out', { editorMode: true, maxZoom: EDITOR_MAX_ZOOM });
+  assert.equal(downFrom8, 7);
+  const downFrom3 = stepMapZoom(3, 'out', { editorMode: true, maxZoom: EDITOR_MAX_ZOOM });
+  assert.equal(downFrom3, 2.5);
+  const clampedMin = stepMapZoom(1, 'out', { editorMode: true, maxZoom: EDITOR_MAX_ZOOM });
+  assert.equal(clampedMin, 1);
+
+  const nonEditor = stepMapZoom(2.25, 'in', { editorMode: false, maxZoom: 2.25, standardStep: 0.25 });
+  assert.equal(nonEditor, 2.25);
+
+  const m1 = computeAtlasEditorVisualMetrics(1949 / 1200, 1);
+  const m8 = computeAtlasEditorVisualMetrics(1949 / 1200, 8);
+  assert.ok(m8.selectedLineStroke > 0.25 && m8.selectedLineStroke < m1.selectedLineStroke / 3);
+  assert.ok(m8.vertexRadius > 0.5 && m8.vertexRadius < m1.vertexRadius / 3);
+});
+
+
+

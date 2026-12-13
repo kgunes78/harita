@@ -6,6 +6,7 @@ import {
   SITE_STATE_KV_KEY,
   handleCloudflareSiteStateRequest,
   sanitizeLiveSiteState,
+  shouldApplyRemoteSiteState,
   type SiteStateKvNamespace,
 } from './siteStateSync';
 
@@ -186,3 +187,19 @@ test('Cloudflare KV /api/site-state rejects oversized payloads with 413', async 
   );
   assert.equal(putRes.status, 413);
 });
+
+test('shouldApplyRemoteSiteState ignores older KV snapshots and applies newer live Admin updates', () => {
+  const bakedVersion = '2026-12-13T07:20:00.000Z';
+  assert.equal(shouldApplyRemoteSiteState(null, bakedVersion), false);
+  assert.equal(shouldApplyRemoteSiteState('invalid-date', bakedVersion), false);
+  assert.equal(
+    shouldApplyRemoteSiteState('2026-12-12T14:57:28.229Z', bakedVersion),
+    false
+  );
+  assert.equal(shouldApplyRemoteSiteState(bakedVersion, bakedVersion), false);
+  assert.equal(
+    shouldApplyRemoteSiteState('2026-12-13T07:25:00.000Z', bakedVersion),
+    true
+  );
+});
+

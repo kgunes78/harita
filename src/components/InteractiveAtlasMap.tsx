@@ -1,6 +1,15 @@
-import { useMemo, useRef, useState } from 'react';
+import { useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import type { DragEvent, PointerEvent as ReactPointerEvent } from 'react';
-import { Move, ZoomIn, ZoomOut } from 'lucide-react';
+import {
+  GitBranch,
+  MapPin,
+  Move,
+  PenTool,
+  RotateCcw,
+  SlidersHorizontal,
+  ZoomIn,
+  ZoomOut,
+} from 'lucide-react';
 import type {
   AtlasFeatureOverride,
   AtlasMapFeature,
@@ -9,16 +18,23 @@ import type {
 } from '../types/geography';
 import { MAP_IMAGE_HEIGHT, MAP_IMAGE_WIDTH } from '../data/riverMapGeometry';
 import {
+  EDITOR_MAX_ZOOM,
   WORLD_MAP_HEIGHT,
   WORLD_MAP_WIDTH,
+  appendAtlasLineBranch,
+  computeAtlasEditorVisualMetrics,
+  stepMapZoom,
   getEffectiveAtlasFeature,
   getWorldBaseMapData,
   insertAtlasLineVertex,
   moveAtlasLineVertex,
+  moveAtlasPinOnly,
   projectFeaturePoint,
   projectLineToSvgPath,
   removeAtlasLineVertex,
+  replaceAtlasLineBranches,
   scaleAtlasZoneFromHandle,
+  simplifyAtlasSvgPoints,
   translateAtlasFeatureSvgDelta,
   unprojectFeaturePoint,
   type ZoneHandleKind,
@@ -26,6 +42,19 @@ import {
 import { useMobileLandscapeContext } from '../hooks/useMobileLandscape';
 
 const TURKEY_MEB_MAP_SRC = '/src/assets/images/turkiye-dilsiz-akarsular-haritasi.png';
+
+export type AtlasLinearEditorTool = 'edit-points' | 'branch' | 'draw' | 'move-pin';
+
+const ATLAS_LINEAR_EDITOR_TOOLS: {
+  id: AtlasLinearEditorTool;
+  label: string;
+  icon: typeof SlidersHorizontal;
+}[] = [
+  { id: 'edit-points', label: 'Nokta Düzenle', icon: SlidersHorizontal },
+  { id: 'branch', label: 'Kol Ekle', icon: GitBranch },
+  { id: 'draw', label: 'Yeniden Çiz', icon: PenTool },
+  { id: 'move-pin', label: 'Pin Taşı', icon: MapPin },
+];
 
 interface InteractiveAtlasMapProps {
   config: AtlasModuleMapConfig;
@@ -39,11 +68,13 @@ interface InteractiveAtlasMapProps {
   editorMode: boolean;
   editorSelectedEntryId: string | null;
   editorSelectedZoneIndex?: number;
+  editorLinearTool?: AtlasLinearEditorTool;
   linkPinDragToShape?: boolean;
   customEdits: Record<string, AtlasFeatureOverride>;
   instructionText: string;
   onFeatureClick: (entryId: string) => void;
   onSelectEditorZone?: (zoneIndex: number) => void;
+  onEditorLinearToolChange?: (tool: AtlasLinearEditorTool) => void;
   onFeatureDrop?: (entryId: string, draggedEntryId: string) => void;
   onFeatureHover?: (entryId: string | null) => void;
   onUpdateFeatureEdit?: (
@@ -65,6 +96,11 @@ type ActiveEditorDrag =
         zones?: AtlasMapZone[];
         lines?: [number, number][][];
       };
+    }
+  | {
+      kind: 'pin-only';
+      entryId: string;
+      baseOverride: AtlasFeatureOverride;
     }
   | {
       kind: 'zone-move';
@@ -118,11 +154,13 @@ export function InteractiveAtlasMap({
   editorMode,
   editorSelectedEntryId,
   editorSelectedZoneIndex = 0,
+  editorLinearTool = 'edit-points',
   linkPinDragToShape = true,
   customEdits,
   instructionText,
   onFeatureClick,
   onSelectEditorZone,
+  onEditorLinearToolChange,
   onFeatureDrop,
   onFeatureHover,
   onUpdateFeatureEdit,
@@ -132,7 +170,11 @@ export function InteractiveAtlasMap({
   const [zoom, setZoom] = useState(1);
   const [dragOverId, setDragOverId] = useState<string | null>(null);
   const [activeDrag, setActiveDrag] = useState<ActiveEditorDrag | null>(null);
+  const [draftSvgPoints, setDraftSvgPoints] = useState<[number, number][] | null>(null);
+  const [hoveredHandleKey, setHoveredHandleKey] = useState<string | null>(null);
   const svgRef = useRef<SVGSVGElement | null>(null);
+  const scrollContainerRef = useRef<HTMLDivElement | null>(null);
+  const pendingScrollCenterRef = useRef<{ rx: number; ry: number } | null>(null);
 
   const isTurkey = config.kind === 'turkiye';
   const hasCustomImage = Boolean(config.customImageSrc);
@@ -203,10 +245,74 @@ export function InteractiveAtlasMap({
     ];
   };
 
+  const selectedLinearFeature = useMemo(() => {
+    if (!editorMode || !editorSelectedEntryId) return null;
+    const feat = config.features.find((f) => f.entryId === editorSelectedEntryId);
+    if (!feat) return null;
+    const eff = getEffectiveAtlasFeature(feat, customEdits[feat.entryId]);
+    return eff.lines && eff.lines.length > 0 ? { feature: feat, effective: eff } : null;
+  }, [editorMode, editorSelectedEntryId, config.features, customEdits]);
+
+  const isFreehandDrawingTool =
+    Boolean(selectedLinearFeature) &&
+    (editorLinearTool === 'branch' || editorLinearTool === 'draw');
+  const isMovePinTool =
+    Boolean(selectedLinearFeature) && editorLinearTool === 'move-pin';
+
+  const handleSvgPointerDown = (e: ReactPointerEvent<SVGSVGElement>) => {
+    if (!selectedLinearFeature || !onUpdateFeatureEdit) return;
+    if (e.button !== 0) return;
+
+    if (isFreehandDrawingTool) {
+      const svgPt = clientToSvgPoint(e.clientX, e.clientY);
+      if (!svgPt) return;
+      e.preventDefault();
+      setDraftSvgPoints([svgPt]);
+      return;
+    }
+
+    if (isMovePinTool) {
+      const svgPt = clientToSvgPoint(e.clientX, e.clientY);
+      if (!svgPt) return;
+      e.preventDefault();
+      const entryId = selectedLinearFeature.feature.entryId;
+      const baseOverride = customEdits[entryId] ?? {};
+      const nextCoords = unprojectFeaturePoint(config.kind, svgPt, bounds);
+      onUpdateFeatureEdit(entryId, moveAtlasPinOnly(baseOverride, nextCoords), true);
+      setActiveDrag({
+        kind: 'pin-only',
+        entryId,
+        baseOverride,
+      });
+    }
+  };
+
   const handleSvgPointerMove = (e: ReactPointerEvent<SVGSVGElement>) => {
+    if (draftSvgPoints && isFreehandDrawingTool) {
+      const svgPt = clientToSvgPoint(e.clientX, e.clientY);
+      if (!svgPt) return;
+      setDraftSvgPoints((prev) => {
+        if (!prev || prev.length === 0) return [svgPt];
+        const last = prev[prev.length - 1];
+        if (Math.hypot(svgPt[0] - last[0], svgPt[1] - last[1]) < 4) return prev;
+        return [...prev, svgPt];
+      });
+      return;
+    }
+
     if (!editorMode || !activeDrag || !onUpdateFeatureEdit) return;
     const svgPt = clientToSvgPoint(e.clientX, e.clientY);
     if (!svgPt) return;
+
+    if (activeDrag.kind === 'pin-only') {
+      const nextCoords = unprojectFeaturePoint(config.kind, svgPt, bounds);
+      onUpdateFeatureEdit(
+        activeDrag.entryId,
+        moveAtlasPinOnly(activeDrag.baseOverride, nextCoords),
+        false
+      );
+      return;
+    }
 
     if (activeDrag.kind === 'pin') {
       const dx = svgPt[0] - activeDrag.startSvg[0];
@@ -320,6 +426,34 @@ export function InteractiveAtlasMap({
   };
 
   const handleSvgPointerUp = () => {
+    if (
+      draftSvgPoints &&
+      isFreehandDrawingTool &&
+      selectedLinearFeature &&
+      onUpdateFeatureEdit
+    ) {
+      const simplifiedSvg = simplifyAtlasSvgPoints(
+        draftSvgPoints,
+        useImageBase ? 14 : 10
+      );
+      if (simplifiedSvg.length >= 2) {
+        const unprojected = simplifiedSvg.map((pt) =>
+          unprojectFeaturePoint(config.kind, pt, bounds)
+        );
+        const entryId = selectedLinearFeature.feature.entryId;
+        const baseOverride = customEdits[entryId] ?? {};
+        const currentLines = selectedLinearFeature.effective.lines ?? [];
+        const nextLines =
+          editorLinearTool === 'branch'
+            ? appendAtlasLineBranch(currentLines, unprojected)
+            : replaceAtlasLineBranches(unprojected);
+        if (nextLines.length > 0) {
+          onUpdateFeatureEdit(entryId, { ...baseOverride, lines: nextLines }, true);
+        }
+      }
+      setDraftSvgPoints(null);
+    }
+
     if (activeDrag) {
       setActiveDrag(null);
     }
@@ -375,24 +509,109 @@ export function InteractiveAtlasMap({
     (denseWorld ? (hasCustomImage ? 7.4 : 8.2) : 10.2) * widthScale;
   const basePinFontSize =
     (denseWorld ? (hasCustomImage ? 7.2 : 7.8) : 9.2) * widthScale;
+  const editorPinZoomDivisor = editorMode && zoom > 1 ? Math.pow(zoom, 0.65) : 1;
   const pinRadius = Number(
-    (isLakesModule ? basePinRadius * 0.78 : basePinRadius).toFixed(1)
+    ((isLakesModule ? basePinRadius * 0.78 : basePinRadius) / editorPinZoomDivisor).toFixed(2)
   );
   const pinFontSize = Number(
-    (isLakesModule ? basePinFontSize * 0.82 : basePinFontSize).toFixed(1)
+    ((isLakesModule ? basePinFontSize * 0.82 : basePinFontSize) / editorPinZoomDivisor).toFixed(2)
   );
   const lineWidthBase = useImageBase
     ? Number(((isTurkey ? 4.6 : 3.2) * widthScale).toFixed(1))
     : 3.8;
   const hitLineWidth = useImageBase ? Number((18 * widthScale).toFixed(1)) : 16;
+  const editorMetrics = useMemo(
+    () => computeAtlasEditorVisualMetrics(widthScale, zoom),
+    [widthScale, zoom]
+  );
+  const maxZoom = editorMode ? EDITOR_MAX_ZOOM : 2.25;
 
-  const updateZoom = (delta: number) => {
-    setZoom((z) => {
-      const next = Math.max(1, Math.min(2.25, Number((z + delta).toFixed(2))));
-      onZoomChange?.(next);
-      return next;
-    });
+  const setZoomWithCenter = (nextZoom: number) => {
+    const clamped = Math.max(1, Math.min(maxZoom, Number(nextZoom.toFixed(2))));
+    if (clamped === zoom) return;
+    const scroller = scrollContainerRef.current;
+    if (clamped === 1) {
+      pendingScrollCenterRef.current = { rx: 0, ry: 0 };
+    } else if (zoom === 1 && editorMode && editorSelectedEntryId) {
+      const selectedFeat = visibleFeatures.find((f) => f.entryId === editorSelectedEntryId);
+      if (selectedFeat) {
+        const eff = getEffective(selectedFeat);
+        const [px, py] = projectFeaturePoint(config.kind, eff.coords, bounds);
+        pendingScrollCenterRef.current = {
+          rx: Math.max(0, Math.min(1, px / viewWidth)),
+          ry: Math.max(0, Math.min(1, py / viewHeight)),
+        };
+      } else {
+        pendingScrollCenterRef.current = { rx: 0.5, ry: 0.5 };
+      }
+    } else if (scroller && scroller.scrollWidth > 0 && scroller.scrollHeight > 0) {
+      pendingScrollCenterRef.current = {
+        rx: (scroller.scrollLeft + scroller.clientWidth / 2) / scroller.scrollWidth,
+        ry: (scroller.scrollTop + scroller.clientHeight / 2) / scroller.scrollHeight,
+      };
+    }
+    setZoom(clamped);
+    onZoomChange?.(clamped);
   };
+
+  const handleZoomStep = (direction: 'in' | 'out') => {
+    const next = stepMapZoom(zoom, direction, {
+      editorMode,
+      maxZoom,
+      standardStep: 0.25,
+    });
+    setZoomWithCenter(next);
+  };
+
+  const handleResetZoom = () => {
+    setZoomWithCenter(1);
+  };
+
+  useLayoutEffect(() => {
+    const target = pendingScrollCenterRef.current;
+    const scroller = scrollContainerRef.current;
+    if (!target || !scroller) return;
+    pendingScrollCenterRef.current = null;
+    if (zoom <= 1) {
+      scroller.scrollLeft = 0;
+      scroller.scrollTop = 0;
+      return;
+    }
+    scroller.scrollLeft = Math.max(0, target.rx * scroller.scrollWidth - scroller.clientWidth / 2);
+    scroller.scrollTop = Math.max(0, target.ry * scroller.scrollHeight - scroller.clientHeight / 2);
+  }, [zoom]);
+
+  useEffect(() => {
+    const scroller = scrollContainerRef.current;
+    if (!scroller || !editorMode) return;
+    const handleWheel = (e: WheelEvent) => {
+      if (!e.ctrlKey && !e.metaKey) return;
+      e.preventDefault();
+      const dir = e.deltaY < 0 ? 'in' : 'out';
+      setZoom((prev) => {
+        const next = stepMapZoom(prev, dir, {
+          editorMode: true,
+          maxZoom: EDITOR_MAX_ZOOM,
+          standardStep: 0.25,
+        });
+        if (next !== prev) {
+          if (scroller.scrollWidth > 0 && scroller.scrollHeight > 0) {
+            const rect = scroller.getBoundingClientRect();
+            const pointerX = e.clientX - rect.left;
+            const pointerY = e.clientY - rect.top;
+            pendingScrollCenterRef.current = {
+              rx: (scroller.scrollLeft + pointerX) / scroller.scrollWidth,
+              ry: (scroller.scrollTop + pointerY) / scroller.scrollHeight,
+            };
+          }
+          onZoomChange?.(next);
+        }
+        return next;
+      });
+    };
+    scroller.addEventListener('wheel', handleWheel, { passive: false });
+    return () => scroller.removeEventListener('wheel', handleWheel);
+  }, [editorMode, onZoomChange]);
 
   const hideChromeForMobileLandscape = isMobileLandscape && !editorMode;
 
@@ -401,44 +620,95 @@ export function InteractiveAtlasMap({
       {/* Top Map Header Bar (Hidden in non-editor mobile landscape so map fills full screen) */}
       {!hideChromeForMobileLandscape && (
         <div className="flex flex-wrap items-center justify-between gap-2 border-b border-slate-100 px-4 py-2.5 dark:border-slate-800">
-          <div className="flex items-center gap-2 text-xs text-slate-600 dark:text-slate-300">
-            {editorMode && <Move className="h-3.5 w-3.5 text-amber-600 dark:text-amber-400" />}
-            <p className="font-medium">{instructionText}</p>
-          </div>
+          {editorMode && selectedLinearFeature && onEditorLinearToolChange ? (
+            <div className="flex flex-wrap items-center gap-2">
+              <span className="text-xs font-bold text-orange-700 dark:text-orange-400 whitespace-nowrap">
+                #{selectedLinearFeature.feature.pinNumber}
+              </span>
+              <div
+                role="group"
+                aria-label="Çizgisel harita düzenleme araçları"
+                className="flex flex-wrap items-center gap-1"
+              >
+                {ATLAS_LINEAR_EDITOR_TOOLS.map((tool) => {
+                  const Icon = tool.icon;
+                  const active = editorLinearTool === tool.id;
+                  return (
+                    <button
+                      key={tool.id}
+                      type="button"
+                      data-testid={`atlas-tool-${tool.id}`}
+                      onClick={() => onEditorLinearToolChange(tool.id)}
+                      aria-pressed={active}
+                      className={`inline-flex items-center gap-1.5 rounded-md px-2.5 py-1 text-xs font-semibold transition-colors whitespace-nowrap cursor-pointer ${
+                        active
+                          ? 'bg-orange-600 text-white shadow-xs'
+                          : 'bg-slate-100 text-slate-700 hover:bg-slate-200 dark:bg-slate-800 dark:text-slate-200 dark:hover:bg-slate-700'
+                      }`}
+                    >
+                      <Icon className="h-3.5 w-3.5" />
+                      <span>{tool.label}</span>
+                    </button>
+                  );
+                })}
+              </div>
+            </div>
+          ) : (
+            <div className="flex items-center gap-2 text-xs text-slate-600 dark:text-slate-300">
+              {editorMode && <Move className="h-3.5 w-3.5 text-amber-600 dark:text-amber-400" />}
+              <p className="font-medium">{instructionText}</p>
+            </div>
+          )}
 
           <div className="flex items-center gap-1.5">
             <button
               type="button"
-              onClick={() => updateZoom(-0.25)}
+              onClick={() => handleZoomStep('out')}
               disabled={zoom <= 1}
               aria-label="Haritayı uzaklaştır"
-              className="flex h-7 w-7 items-center justify-center rounded-md border border-slate-200 text-slate-600 hover:bg-slate-50 disabled:opacity-40 dark:border-slate-700 dark:text-slate-300 dark:hover:bg-slate-800 cursor-pointer"
+              className="flex h-7 w-7 items-center justify-center rounded-md border border-slate-200 text-slate-600 hover:bg-slate-50 disabled:opacity-40 disabled:cursor-not-allowed dark:border-slate-700 dark:text-slate-300 dark:hover:bg-slate-800 cursor-pointer"
             >
               <ZoomOut className="h-3.5 w-3.5" />
             </button>
-            <span className="min-w-[44px] text-center font-mono text-xs text-slate-500 tabular-nums dark:text-slate-400">
+            <span
+              data-testid="atlas-zoom-level"
+              className="min-w-[44px] text-center font-mono text-xs text-slate-600 tabular-nums dark:text-slate-300"
+            >
               {Math.round(zoom * 100)}%
             </span>
             <button
               type="button"
-              onClick={() => updateZoom(0.25)}
-              disabled={zoom >= 2.25}
+              onClick={() => handleZoomStep('in')}
+              disabled={zoom >= maxZoom}
               aria-label="Haritayı yakınlaştır"
-              className="flex h-7 w-7 items-center justify-center rounded-md border border-slate-200 text-slate-600 hover:bg-slate-50 disabled:opacity-40 dark:border-slate-700 dark:text-slate-300 dark:hover:bg-slate-800 cursor-pointer"
+              className="flex h-7 w-7 items-center justify-center rounded-md border border-slate-200 text-slate-600 hover:bg-slate-50 disabled:opacity-40 disabled:cursor-not-allowed dark:border-slate-700 dark:text-slate-300 dark:hover:bg-slate-800 cursor-pointer"
             >
               <ZoomIn className="h-3.5 w-3.5" />
             </button>
+            {zoom > 1 && (
+              <button
+                type="button"
+                onClick={handleResetZoom}
+                aria-label="Harita görünümünü sıfırla"
+                className="flex h-7 w-7 items-center justify-center rounded-md border border-slate-200 text-slate-600 hover:bg-slate-50 dark:border-slate-700 dark:text-slate-300 dark:hover:bg-slate-800 cursor-pointer"
+              >
+                <RotateCcw className="h-3.5 w-3.5" />
+              </button>
+            )}
           </div>
         </div>
       )}
 
       {/* Scrollable Map Canvas */}
       <div
+        ref={scrollContainerRef}
         data-callout-map-bounds="true"
         className={`relative overflow-auto ${
           hideChromeForMobileLandscape && zoom === 1
             ? 'flex items-center justify-center overflow-hidden'
-            : ''
+            : zoom > 1
+              ? 'max-h-[74vh]'
+              : ''
         } ${
           hasCustomImage ? 'bg-white dark:bg-slate-900' : 'bg-[#D7ECF8] dark:bg-slate-950'
         }`}
@@ -449,7 +719,7 @@ export function InteractiveAtlasMap({
         }
       >
         <div
-          className="relative mx-auto transition-[width] duration-200"
+          className={`relative mx-auto ${editorMode ? '' : 'transition-[width] duration-200'}`}
           style={
             hideChromeForMobileLandscape && zoom === 1
               ? {
@@ -478,12 +748,21 @@ export function InteractiveAtlasMap({
             viewBox={`0 0 ${viewWidth} ${viewHeight}`}
             role="img"
             aria-label={config.mapTitle}
+            onPointerDown={handleSvgPointerDown}
             onPointerMove={handleSvgPointerMove}
             onPointerUp={handleSvgPointerUp}
             onPointerLeave={handleSvgPointerUp}
             className={`${
               useImageBase ? 'absolute inset-0 h-full w-full' : 'block w-full h-auto'
-            } select-none touch-none ${activeDrag ? 'cursor-grabbing' : ''}`}
+            } select-none touch-none ${
+              isFreehandDrawingTool || isMovePinTool
+                ? 'cursor-crosshair'
+                : activeDrag?.kind === 'line-vertex'
+                  ? 'cursor-default'
+                  : activeDrag
+                    ? 'cursor-grabbing'
+                    : ''
+            }`}
           >
             {/* WORLD BASE MAP (Natural Earth MEB School Atlas Styling) */}
             {!useImageBase && worldBase && (
@@ -724,16 +1003,23 @@ export function InteractiveAtlasMap({
             </g>
 
             {/* FEATURE VECTOR LINES (World Rivers, Turkey & World Mountain Chains, Earthquake Belts) */}
-            <g>
+            <g
+              className={
+                isFreehandDrawingTool || isMovePinTool ? 'pointer-events-none' : undefined
+              }
+            >
               {visibleFeatures.map((feature) => {
                 const eff = getEffective(feature);
                 if (!eff.lines || eff.lines.length === 0) return null;
                 const state = getVisualState(feature);
-                const color = getStrokeOrFillColor(feature, state);
+                const color =
+                  editorMode && state.isSelected
+                    ? '#EA580C'
+                    : getStrokeOrFillColor(feature, state);
                 const strokeW = editorMode
-                  ? Number(
-                      ((state.isSelected ? 2.2 : 1.7) * widthScale).toFixed(1)
-                    )
+                  ? state.isSelected
+                    ? editorMetrics.selectedLineStroke
+                    : editorMetrics.unselectedLineStroke
                   : state.isSelected || state.isHovered
                     ? lineWidthBase * 1.45
                     : state.isMatched
@@ -742,8 +1028,11 @@ export function InteractiveAtlasMap({
 
                 const isHighlighted =
                   state.isSelected || state.isHovered || state.isMatched || state.isWrong;
-                const lineOpacity =
-                  state.isMatched && !state.isHovered && !state.isSelected
+                const lineOpacity = editorMode
+                  ? state.isSelected
+                    ? 0.72
+                    : 0.28
+                  : state.isMatched && !state.isHovered && !state.isSelected
                     ? 0.42
                     : hasCustomImage
                       ? isHighlighted
@@ -753,30 +1042,21 @@ export function InteractiveAtlasMap({
                           : 0.35
                       : 1;
 
+                const disableSelectedLinePointer =
+                  editorMode && state.isSelected && editorLinearTool === 'edit-points';
+
                 return (
                   <g
                     key={`lines-${feature.entryId}`}
                     data-callout-line-target={feature.entryId}
-                    className={editorMode ? 'cursor-move' : 'cursor-pointer'}
+                    className={
+                      disableSelectedLinePointer
+                        ? 'pointer-events-none'
+                        : 'cursor-pointer'
+                    }
                     onClick={() => onFeatureClick(feature.entryId)}
                     onMouseEnter={() => onFeatureHover?.(feature.entryId)}
                     onMouseLeave={() => onFeatureHover?.(null)}
-                    onPointerDown={(e) => {
-                      if (!editorMode || !onUpdateFeatureEdit) return;
-                      e.stopPropagation();
-                      const startSvg = clientToSvgPoint(e.clientX, e.clientY);
-                      if (!startSvg) return;
-                      onFeatureClick(feature.entryId);
-                      const baseOverride = customEdits[feature.entryId] ?? {};
-                      onUpdateFeatureEdit(feature.entryId, baseOverride, true);
-                      setActiveDrag({
-                        kind: 'line-move',
-                        entryId: feature.entryId,
-                        startSvg,
-                        baseOverride,
-                        baseEffective: eff,
-                      });
-                    }}
                     onDragOver={(e) => handleDragOver(e, feature.entryId)}
                     onDragLeave={() => setDragOverId(null)}
                     onDrop={(e) => handleDrop(e, feature.entryId)}
@@ -888,9 +1168,9 @@ export function InteractiveAtlasMap({
                 const eff = getEffective(selectedFeature);
                 const handleSize = Number((5.2 * widthScale).toFixed(1));
                 const rotateStem = Number((18 * widthScale).toFixed(1));
-                const vtxR = Number((4.4 * widthScale).toFixed(1));
-                const midR = Number((3.2 * widthScale).toFixed(1));
-                const strokeScale = Number((1.15 * widthScale).toFixed(1));
+                const vtxR = editorMetrics.vertexRadius;
+                const midR = editorMetrics.midpointRadius;
+                const strokeScale = editorMetrics.handleStroke;
 
                 return (
                   <g data-editor-overlay="true">
@@ -1043,7 +1323,9 @@ export function InteractiveAtlasMap({
                       })}
 
                     {/* Linear Vertex & Midpoint Insert Handles */}
-                    {eff.lines &&
+                    {!isFreehandDrawingTool &&
+                      !isMovePinTool &&
+                      eff.lines &&
                       eff.lines.map((line, lIdx) => (
                         <g key={`line-handles-${lIdx}`}>
                           {/* Midpoint insert-and-drag handles */}
@@ -1057,18 +1339,16 @@ export function InteractiveAtlasMap({
                             if (Math.hypot(bx - ax, by - ay) < 20 * widthScale) return null;
                             const midX = (ax + bx) / 2;
                             const midY = (ay + by) / 2;
+                            const midKey = `mid-${lIdx}-${pIdx}`;
+                            const isMidHovered = hoveredHandleKey === midKey;
                             return (
-                              <circle
+                              <g
                                 key={`lmid-${lIdx}-${pIdx}`}
-                                data-editor-line-midpoint={`${lIdx}:${pIdx}`}
-                                cx={midX}
-                                cy={midY}
-                                r={midR}
-                                fill="rgba(255, 247, 237, 0.72)"
-                                stroke="#EA580C"
-                                strokeWidth={strokeScale * 0.85}
-                                strokeDasharray={`${2.5 * widthScale} ${2 * widthScale}`}
-                                className="cursor-copy opacity-85 hover:opacity-100"
+                                className="cursor-default"
+                                onMouseEnter={() => setHoveredHandleKey(midKey)}
+                                onMouseLeave={() =>
+                                  setHoveredHandleKey((prev) => (prev === midKey ? null : prev))
+                                }
                                 onPointerDown={(e) => {
                                   e.stopPropagation();
                                   const newCoords = unprojectFeaturePoint(
@@ -1098,25 +1378,48 @@ export function InteractiveAtlasMap({
                                   });
                                 }}
                               >
-                                <title>Yeni kıvrım noktası ekleyip sürüklemek için basılı tutun</title>
-                              </circle>
+                                <circle
+                                  cx={midX}
+                                  cy={midY}
+                                  r={midR * 2.15}
+                                  fill="transparent"
+                                />
+                                <circle
+                                  data-editor-line-midpoint={`${lIdx}:${pIdx}`}
+                                  cx={midX}
+                                  cy={midY}
+                                  r={isMidHovered ? midR * 1.25 : midR}
+                                  fill={
+                                    isMidHovered
+                                      ? 'rgba(255, 237, 213, 0.92)'
+                                      : 'rgba(255, 247, 237, 0.42)'
+                                  }
+                                  stroke="#EA580C"
+                                  strokeWidth={
+                                    isMidHovered ? strokeScale * 1.15 : strokeScale * 0.85
+                                  }
+                                  strokeDasharray={`${2.2 * widthScale} ${1.8 * widthScale}`}
+                                  className="cursor-default"
+                                >
+                                  <title>Yeni kıvrım noktası ekleyip sürüklemek için basılı tutun</title>
+                                </circle>
+                              </g>
                             );
                           })}
 
                           {/* Draggable vertex handles */}
                           {line.map((pt, pIdx) => {
                             const [vx, vy] = projectFeaturePoint(config.kind, pt, bounds);
+                            const vtxKey = `vtx-${lIdx}-${pIdx}`;
+                            const isVtxHovered = hoveredHandleKey === vtxKey;
                             return (
-                              <circle
+                              <g
                                 key={`lvtx-${lIdx}-${pIdx}`}
-                                data-editor-line-vertex={`${lIdx}:${pIdx}`}
-                                cx={vx}
-                                cy={vy}
-                                r={vtxR}
-                                fill="rgba(255, 255, 255, 0.7)"
-                                stroke="#C2410C"
-                                strokeWidth={strokeScale}
-                                className="cursor-move"
+                                className="cursor-default"
+                                onMouseEnter={() => setHoveredHandleKey(vtxKey)}
+                                onMouseLeave={() =>
+                                  setHoveredHandleKey((prev) => (prev === vtxKey ? null : prev))
+                                }
                                 onPointerDown={(e) => {
                                   e.stopPropagation();
                                   const baseOverride = customEdits[selectedFeature.entryId] ?? {};
@@ -1159,8 +1462,31 @@ export function InteractiveAtlasMap({
                                   );
                                 }}
                               >
-                                <title>Sürükle: Şekli düzelt · Sağ tık / Shift+Tık: Noktayı sil</title>
-                              </circle>
+                                <circle
+                                  cx={vx}
+                                  cy={vy}
+                                  r={vtxR * 2.25}
+                                  fill="transparent"
+                                />
+                                <circle
+                                  data-editor-line-vertex={`${lIdx}:${pIdx}`}
+                                  cx={vx}
+                                  cy={vy}
+                                  r={isVtxHovered ? vtxR * 1.25 : vtxR}
+                                  fill={
+                                    isVtxHovered
+                                      ? 'rgba(254, 215, 170, 0.92)'
+                                      : 'rgba(255, 255, 255, 0.45)'
+                                  }
+                                  stroke={isVtxHovered ? '#EA580C' : '#C2410C'}
+                                  strokeWidth={
+                                    isVtxHovered ? strokeScale * 1.35 : strokeScale
+                                  }
+                                  className="cursor-default"
+                                >
+                                  <title>Sürükle: Şekli düzelt · Sağ tık / Shift+Tık: Noktayı sil</title>
+                                </circle>
+                              </g>
                             );
                           })}
                         </g>
@@ -1210,8 +1536,46 @@ export function InteractiveAtlasMap({
               })}
             </g>
 
+            {/* LIVE FREEHAND BRANCH / REDRAW PREVIEW STROKE */}
+            {draftSvgPoints && draftSvgPoints.length > 0 && (
+              <g className="pointer-events-none">
+                {draftSvgPoints.length >= 2 && (
+                  <path
+                    d={`M ${draftSvgPoints
+                      .map(([x, y]) => `${x.toFixed(1)} ${y.toFixed(1)}`)
+                      .join(' L ')}`}
+                    fill="none"
+                    stroke="#EA580C"
+                    strokeOpacity={0.82}
+                    strokeWidth={editorMetrics.draftStroke}
+                    strokeLinecap="round"
+                    strokeLinejoin="round"
+                    strokeDasharray={`${5 * widthScale} ${3.5 * widthScale}`}
+                  />
+                )}
+                <circle
+                  cx={draftSvgPoints[0][0]}
+                  cy={draftSvgPoints[0][1]}
+                  r={editorMetrics.draftDotRadius}
+                  fill="#EA580C"
+                  stroke="#FFFFFF"
+                  strokeWidth={editorMetrics.handleStroke}
+                />
+                {draftSvgPoints.length >= 2 && (
+                  <circle
+                    cx={draftSvgPoints[draftSvgPoints.length - 1][0]}
+                    cy={draftSvgPoints[draftSvgPoints.length - 1][1]}
+                    r={editorMetrics.draftDotRadius}
+                    fill="#F97316"
+                    stroke="#FFFFFF"
+                    strokeWidth={editorMetrics.handleStroke}
+                  />
+                )}
+              </g>
+            )}
+
             {/* INTERACTIVE NUMBERED PINS (ZERO PLACE-NAME TEXT ON MAP) */}
-            <g>
+            <g className={isFreehandDrawingTool ? 'pointer-events-none' : undefined}>
               {visibleFeatures.map((feature) => {
                 const eff = getEffective(feature);
                 const state = getVisualState(feature);
@@ -1222,7 +1586,9 @@ export function InteractiveAtlasMap({
                 const circleFill = state.isWrong
                   ? '#DC2626'
                   : state.isSelected
-                    ? '#0284C7'
+                    ? editorMode
+                      ? '#EA580C'
+                      : '#0284C7'
                     : state.isMatched
                       ? matchedStroke
                       : isLakesModule
@@ -1242,7 +1608,9 @@ export function InteractiveAtlasMap({
                 const circleStroke = state.isWrong
                   ? '#991B1B'
                   : state.isSelected
-                    ? '#0369A1'
+                    ? editorMode
+                      ? '#C2410C'
+                      : '#0369A1'
                     : state.isMatched
                       ? isLakesModule
                         ? matchedStroke
@@ -1295,6 +1663,14 @@ export function InteractiveAtlasMap({
                       onFeatureClick(feature.entryId);
                       const baseOverride = customEdits[feature.entryId] ?? {};
                       onUpdateFeatureEdit(feature.entryId, baseOverride, true);
+                      if (editorLinearTool === 'move-pin') {
+                        setActiveDrag({
+                          kind: 'pin-only',
+                          entryId: feature.entryId,
+                          baseOverride,
+                        });
+                        return;
+                      }
                       setActiveDrag({
                         kind: 'pin',
                         entryId: feature.entryId,
@@ -1325,15 +1701,17 @@ export function InteractiveAtlasMap({
                       fillOpacity={circleFillOpacity}
                       stroke={circleStroke}
                       strokeOpacity={isLakesModule && !state.isSelected && !state.isHovered ? 0.85 : 1}
-                      strokeWidth={
-                        isLakesModule
-                          ? useImageBase
-                            ? 1.45
-                            : 1.05
-                          : useImageBase
-                            ? 2.1
-                            : 1.5
-                      }
+                      strokeWidth={Number(
+                        (
+                          (isLakesModule
+                            ? useImageBase
+                              ? 1.45
+                              : 1.05
+                            : useImageBase
+                              ? 2.1
+                              : 1.5) / editorPinZoomDivisor
+                        ).toFixed(2)
+                      )}
                     />
                     <text
                       textAnchor="middle"
@@ -1342,7 +1720,11 @@ export function InteractiveAtlasMap({
                       fontWeight={700}
                       fill={textFill}
                       stroke={needsLakeTextHalo ? '#FFFFFF' : undefined}
-                      strokeWidth={needsLakeTextHalo ? (useImageBase ? 2.4 : 1.7) : undefined}
+                      strokeWidth={
+                        needsLakeTextHalo
+                          ? Number(((useImageBase ? 2.4 : 1.7) / editorPinZoomDivisor).toFixed(2))
+                          : undefined
+                      }
                       strokeOpacity={needsLakeTextHalo ? 0.9 : undefined}
                       style={{
                         fontFamily: 'Tahoma, Geneva, sans-serif',
@@ -1363,7 +1745,7 @@ export function InteractiveAtlasMap({
           <div className="pointer-events-auto absolute right-1.5 top-1.5 z-30 flex items-center gap-0.5 rounded-md border border-slate-300/90 bg-white/92 p-0.5 shadow-sm backdrop-blur-xs dark:border-slate-700 dark:bg-slate-900/92">
             <button
               type="button"
-              onClick={() => updateZoom(-0.25)}
+              onClick={() => handleZoomStep('out')}
               disabled={zoom <= 1}
               aria-label="Haritayı uzaklaştır"
               className="flex h-6 w-6 items-center justify-center rounded text-slate-600 hover:bg-slate-100 disabled:opacity-35 dark:text-slate-300 dark:hover:bg-slate-800 cursor-pointer"
@@ -1375,8 +1757,8 @@ export function InteractiveAtlasMap({
             </span>
             <button
               type="button"
-              onClick={() => updateZoom(0.25)}
-              disabled={zoom >= 2.25}
+              onClick={() => handleZoomStep('in')}
+              disabled={zoom >= maxZoom}
               aria-label="Haritayı yakınlaştır"
               className="flex h-6 w-6 items-center justify-center rounded text-slate-600 hover:bg-slate-100 disabled:opacity-35 dark:text-slate-300 dark:hover:bg-slate-800 cursor-pointer"
             >

@@ -64,6 +64,24 @@ function jsonResponse(body: unknown, status = 200): Response {
 }
 
 /**
+ * Decides whether a remote Cloudflare KV snapshot should override the baked
+ * code defaults (`PUBLISHED_DEFAULTS_VERSION`).
+ * Prevents an older KV snapshot from clobbering newer GitHub deployments while
+ * ensuring live Admin Panel saves made after deployment take immediate effect.
+ */
+export function shouldApplyRemoteSiteState(
+  remoteUpdatedAtIso: string | null | undefined,
+  publishedDefaultsVersion: string
+): boolean {
+  if (!remoteUpdatedAtIso) return false;
+  const remoteMs = Date.parse(remoteUpdatedAtIso);
+  if (Number.isNaN(remoteMs)) return false;
+  const defaultsMs = Date.parse(publishedDefaultsVersion);
+  if (Number.isNaN(defaultsMs)) return true;
+  return remoteMs > defaultsMs;
+}
+
+/**
  * Strictly validates and sanitizes an incoming site-state payload before
  * persisting to Cloudflare KV or serving to visitors.
  */

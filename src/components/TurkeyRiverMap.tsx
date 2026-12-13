@@ -1,4 +1,4 @@
-import { useMemo, useRef, useState } from 'react';
+import { useEffect, useMemo, useRef, useState } from 'react';
 import {
   Check,
   GitBranch,
@@ -32,6 +32,7 @@ import {
   simplifyPolyline,
   translateRiverGeometry,
 } from '../utils/gameEngine';
+import { EDITOR_MAX_ZOOM, stepMapZoom } from '../utils/atlasMapEngine';
 import { useMobileLandscapeContext } from '../hooks/useMobileLandscape';
 
 interface TurkeyRiverMapProps {
@@ -115,7 +116,9 @@ export function TurkeyRiverMap({
     movePin: boolean;
   } | null>(null);
   const [imgError, setImgError] = useState(false);
+  const [hoveredHandleKey, setHoveredHandleKey] = useState<string | null>(null);
 
+  const stageRef = useRef<HTMLDivElement | null>(null);
   const svgRef = useRef<SVGSVGElement | null>(null);
   const panStartRef = useRef<{
     x: number;
@@ -130,7 +133,80 @@ export function TurkeyRiverMap({
     [activeRivers]
   );
 
-  const maxZoom = editorMode ? 3.5 : 2.5;
+  const maxZoom = editorMode ? EDITOR_MAX_ZOOM : 2.5;
+
+  const riversById = useMemo(() => {
+    const rec: Record<string, River> = {};
+    for (const r of allRivers) rec[r.id] = r;
+    return rec;
+  }, [allRivers]);
+
+  const editingRiver =
+    editorMode && editorRiverId ? riversById[editorRiverId] ?? RIVERS_BY_ID[editorRiverId] ?? null : null;
+  const editingGeom =
+    editorMode && editorRiverId
+      ? getRiverGeometry(editorRiverId, customGeometry)
+      : null;
+
+  const clampPanForZoom = (nextPan: { x: number; y: number }, targetZoom: number) => {
+    if (targetZoom <= 1) return { x: 0, y: 0 };
+    const rect = stageRef.current?.getBoundingClientRect();
+    const stageW = rect?.width || 900;
+    const stageH = rect?.height || 460;
+    const maxPanX = Math.max(140, (stageW * (targetZoom - 1)) / 2 + 48);
+    const maxPanY = Math.max(90, (stageH * (targetZoom - 1)) / 2 + 48);
+    return {
+      x: Math.max(-maxPanX, Math.min(maxPanX, nextPan.x)),
+      y: Math.max(-maxPanY, Math.min(maxPanY, nextPan.y)),
+    };
+  };
+
+  const applyZoomDirection = (direction: 'in' | 'out') => {
+    setZoom((prevZoom) => {
+      const nextZoom = stepMapZoom(prevZoom, direction, {
+        editorMode,
+        maxZoom,
+        standardStep: 0.35,
+      });
+      if (nextZoom === prevZoom) return prevZoom;
+      if (nextZoom <= 1) {
+        setPan({ x: 0, y: 0 });
+      } else if (prevZoom === 1 && editorMode && editingGeom) {
+        const rect = stageRef.current?.getBoundingClientRect();
+        const stageW = rect?.width || 900;
+        const stageH = rect?.height || 460;
+        const fx = editingGeom.pinX / MAP_IMAGE_WIDTH;
+        const fy = editingGeom.pinY / MAP_IMAGE_HEIGHT;
+        setPan(
+          clampPanForZoom(
+            {
+              x: -(fx - 0.5) * stageW * nextZoom,
+              y: -(fy - 0.5) * stageH * nextZoom,
+            },
+            nextZoom
+          )
+        );
+      } else {
+        const ratio = nextZoom / prevZoom;
+        setPan((prevPan) =>
+          clampPanForZoom({ x: prevPan.x * ratio, y: prevPan.y * ratio }, nextZoom)
+        );
+      }
+      return nextZoom;
+    });
+  };
+
+  useEffect(() => {
+    const stage = stageRef.current;
+    if (!stage || !editorMode) return;
+    const handleWheel = (e: WheelEvent) => {
+      if (!e.ctrlKey && !e.metaKey) return;
+      e.preventDefault();
+      applyZoomDirection(e.deltaY < 0 ? 'in' : 'out');
+    };
+    stage.addEventListener('wheel', handleWheel, { passive: false });
+    return () => stage.removeEventListener('wheel', handleWheel);
+  });
 
   const clientToMapPoint = (clientX: number, clientY: number): MapPoint | null => {
     const svg = svgRef.current;
@@ -155,34 +231,17 @@ export function TurkeyRiverMap({
   };
 
   const handleZoomIn = () => {
-    setZoom((z) => Math.min(maxZoom, Number((z + 0.35).toFixed(2))));
+    applyZoomDirection('in');
   };
 
   const handleZoomOut = () => {
-    setZoom((z) => {
-      const next = Math.max(1, Number((z - 0.35).toFixed(2)));
-      if (next === 1) setPan({ x: 0, y: 0 });
-      return next;
-    });
+    applyZoomDirection('out');
   };
 
   const handleResetView = () => {
     setZoom(1);
     setPan({ x: 0, y: 0 });
   };
-
-  const riversById = useMemo(() => {
-    const rec: Record<string, River> = {};
-    for (const r of allRivers) rec[r.id] = r;
-    return rec;
-  }, [allRivers]);
-
-  const editingRiver =
-    editorMode && editorRiverId ? riversById[editorRiverId] ?? RIVERS_BY_ID[editorRiverId] ?? null : null;
-  const editingGeom =
-    editorMode && editorRiverId
-      ? getRiverGeometry(editorRiverId, customGeometry)
-      : null;
 
   const handleViewportPointerDown = (e: React.PointerEvent<HTMLDivElement>) => {
     // Allow panning when zoomed in (outside editor) or when 'pan' tool is selected in editor
@@ -227,14 +286,15 @@ export function TurkeyRiverMap({
       const rawDy = e.clientY - panStartRef.current.y;
       const dx = isAutoRotatedLandscape ? rawDy : rawDx;
       const dy = isAutoRotatedLandscape ? -rawDx : rawDy;
-      const maxOffset = Math.max(120, (zoom - 1) * 420);
-      setPan({
-        x: Math.max(-maxOffset, Math.min(maxOffset, panStartRef.current.panX + dx)),
-        y: Math.max(
-          -maxOffset * 0.65,
-          Math.min(maxOffset * 0.65, panStartRef.current.panY + dy)
-        ),
-      });
+      setPan(
+        clampPanForZoom(
+          {
+            x: panStartRef.current.panX + dx,
+            y: panStartRef.current.panY + dy,
+          },
+          zoom
+        )
+      );
       return;
     }
 
@@ -355,7 +415,10 @@ export function TurkeyRiverMap({
         : 'cursor-grab'
       : '';
 
-  const vertexRadius = Math.max(3.6, 5.8 / Math.sqrt(zoom));
+  const editorZoomScale = Math.pow(Math.max(1, zoom), 0.68);
+  const vertexRadius = Math.max(1.15, Number((4.0 / editorZoomScale).toFixed(2)));
+  const pinCounterScale =
+    editorMode && zoom > 1 ? Number((1 / Math.pow(zoom, 0.7)).toFixed(3)) : 1;
 
   const hideHeaderForMobileLandscape = isMobileLandscape && !editorMode;
 
@@ -413,7 +476,10 @@ export function TurkeyRiverMap({
             >
               <Minus className="h-3.5 w-3.5" />
             </button>
-            <span className="min-w-[46px] text-center font-mono text-xs font-medium text-slate-700 tabular-nums dark:text-slate-300">
+            <span
+              data-testid="turkey-zoom-level"
+              className="min-w-[46px] text-center font-mono text-xs font-medium text-slate-700 tabular-nums dark:text-slate-300"
+            >
               {Math.round(zoom * 100)}%
             </span>
             <button
@@ -441,6 +507,7 @@ export function TurkeyRiverMap({
 
       {/* Interactive Map Stage using Exact Official Map Image + Vector River Trace Lines */}
       <div
+        ref={stageRef}
         data-testid="turkey-river-map"
         data-callout-map-bounds="true"
         onPointerDown={handleViewportPointerDown}
@@ -514,12 +581,14 @@ export function TurkeyRiverMap({
                 if (editorMode) {
                   if (isEditingThis) {
                     stroke = '#EA580C';
-                    strokeWidth = editorTool === 'edit-points' ? 2.4 : 3.2;
-                    strokeOpacity = 0.86;
+                    strokeWidth = Number(
+                      ((editorTool === 'edit-points' ? 1.5 : 1.9) / editorZoomScale).toFixed(2)
+                    );
+                    strokeOpacity = 0.72;
                     glowColor = null;
                   } else {
                     stroke = 'rgba(14, 116, 144, 0.16)';
-                    strokeWidth = 2;
+                    strokeWidth = Number((1.3 / editorZoomScale).toFixed(2));
                   }
                 } else if (!isActive) {
                   stroke = 'rgba(148, 163, 184, 0.14)';
@@ -606,32 +675,7 @@ export function TurkeyRiverMap({
                       />
                     )}
 
-                    {/* Direct line-body drag target in 'Nokta Düzenle' mode */}
-                    {editorMode &&
-                      editorTool === 'edit-points' &&
-                      isEditingThis &&
-                      editingGeom &&
-                      onUpdateGeometry && (
-                        <path
-                          d={pathD}
-                          stroke="transparent"
-                          strokeWidth={28}
-                          className="cursor-move"
-                          style={{ pointerEvents: 'stroke' }}
-                          onPointerDown={(e) => {
-                            e.stopPropagation();
-                            const startPt = clientToMapPoint(e.clientX, e.clientY);
-                            if (!startPt) return;
-                            onUpdateGeometry(river.id, editingGeom, true);
-                            setDraggingWholeRiver({
-                              riverId: river.id,
-                              startPt,
-                              baseGeom: editingGeom,
-                              movePin: linkPinToRiver,
-                            });
-                          }}
-                        />
-                      )}
+                    {/* Whole-river translation is handled cleanly via dragging the numbered pin so vertex editing never conflicts with dragging the whole line */}
                   </g>
                 );
               })}
@@ -641,8 +685,9 @@ export function TurkeyRiverMap({
                 <path
                   d={branchesToSvgPath([draftPoints])}
                   stroke="#EA580C"
-                  strokeWidth={2.8}
-                  strokeDasharray="6 4"
+                  strokeOpacity={0.8}
+                  strokeWidth={Number((1.9 / editorZoomScale).toFixed(2))}
+                  strokeDasharray="5 3.5"
                   className="pointer-events-none"
                 />
               )}
@@ -662,18 +707,16 @@ export function TurkeyRiverMap({
                           const midX = Math.round((pt.x + next.x) / 2);
                           const midY = Math.round((pt.y + next.y) / 2);
                           if (Math.hypot(next.x - pt.x, next.y - pt.y) < 26) return null;
+                          const midKey = `mid-${bIdx}-${pIdx}`;
+                          const isMidHovered = hoveredHandleKey === midKey;
                           return (
-                            <circle
+                            <g
                               key={`mid-${bIdx}-${pIdx}`}
-                              data-editor-midpoint={`${bIdx}:${pIdx}`}
-                              cx={midX}
-                              cy={midY}
-                              r={vertexRadius * 0.68}
-                              fill="rgba(255, 247, 237, 0.72)"
-                              stroke="#EA580C"
-                              strokeWidth={1.2}
-                              strokeDasharray="2 2"
-                              className="cursor-copy opacity-80 hover:opacity-100"
+                              className="cursor-default"
+                              onMouseEnter={() => setHoveredHandleKey(midKey)}
+                              onMouseLeave={() =>
+                                setHoveredHandleKey((prev) => (prev === midKey ? null : prev))
+                              }
                               onPointerDown={(e) => {
                                 e.stopPropagation();
                                 const nextBranches = insertVertexAt(
@@ -691,25 +734,74 @@ export function TurkeyRiverMap({
                                 setDraggingVertex({ branchIndex: bIdx, pointIndex: pIdx + 1 });
                               }}
                             >
-                              <title>Basılı tutup çekerek yeni kıvrım noktası ekleyin</title>
-                            </circle>
+                              <circle
+                                cx={midX}
+                                cy={midY}
+                                r={vertexRadius * 1.85}
+                                fill="transparent"
+                              />
+                              <circle
+                                data-editor-midpoint={`${bIdx}:${pIdx}`}
+                                cx={midX}
+                                cy={midY}
+                                r={
+                                  isMidHovered
+                                    ? vertexRadius * 0.85
+                                    : vertexRadius * 0.65
+                                }
+                                fill={
+                                  isMidHovered
+                                    ? 'rgba(255, 237, 213, 0.92)'
+                                    : 'rgba(255, 247, 237, 0.42)'
+                                }
+                                stroke="#EA580C"
+                                strokeWidth={Number(
+                                  ((isMidHovered ? 1.3 : 1.0) / editorZoomScale).toFixed(2)
+                                )}
+                                strokeDasharray="2 2"
+                                className="cursor-default"
+                              >
+                                <title>Basılı tutup çekerek yeni kıvrım noktası ekleyin</title>
+                              </circle>
+                            </g>
                           );
                         })}
 
                         {/* Draggable vertex handles (Shift+Click or Right-Click deletes point) */}
-                        {branch.map((pt, pIdx) => (
-                          <circle
-                            key={`vtx-${bIdx}-${pIdx}`}
-                            cx={pt.x}
-                            cy={pt.y}
-                            r={vertexRadius}
-                            fill="rgba(255, 255, 255, 0.72)"
-                            stroke="#C2410C"
-                            strokeWidth={1.6}
-                            className="cursor-move"
-                            onPointerDown={(e) => {
-                              e.stopPropagation();
-                              if (e.shiftKey || e.button === 2) {
+                        {branch.map((pt, pIdx) => {
+                          const vtxKey = `vtx-${bIdx}-${pIdx}`;
+                          const isVtxHovered = hoveredHandleKey === vtxKey;
+                          return (
+                            <g
+                              key={`vtx-${bIdx}-${pIdx}`}
+                              className="cursor-default"
+                              onMouseEnter={() => setHoveredHandleKey(vtxKey)}
+                              onMouseLeave={() =>
+                                setHoveredHandleKey((prev) => (prev === vtxKey ? null : prev))
+                              }
+                              onPointerDown={(e) => {
+                                e.stopPropagation();
+                                if (e.shiftKey || e.button === 2) {
+                                  const nextBranches = removeVertexAt(
+                                    editingGeom.branches,
+                                    bIdx,
+                                    pIdx
+                                  );
+                                  onUpdateGeometry(
+                                    editorRiverId,
+                                    { ...editingGeom, branches: nextBranches },
+                                    true
+                                  );
+                                  return;
+                                }
+                                // Record snapshot in history at drag start
+                                vertexStartGeomRef.current = editingGeom;
+                                onUpdateGeometry(editorRiverId, editingGeom, true);
+                                setDraggingVertex({ branchIndex: bIdx, pointIndex: pIdx });
+                              }}
+                              onContextMenu={(e) => {
+                                e.preventDefault();
+                                e.stopPropagation();
                                 const nextBranches = removeVertexAt(
                                   editingGeom.branches,
                                   bIdx,
@@ -720,31 +812,35 @@ export function TurkeyRiverMap({
                                   { ...editingGeom, branches: nextBranches },
                                   true
                                 );
-                                return;
-                              }
-                              // Record snapshot in history at drag start
-                              vertexStartGeomRef.current = editingGeom;
-                              onUpdateGeometry(editorRiverId, editingGeom, true);
-                              setDraggingVertex({ branchIndex: bIdx, pointIndex: pIdx });
-                            }}
-                            onContextMenu={(e) => {
-                              e.preventDefault();
-                              e.stopPropagation();
-                              const nextBranches = removeVertexAt(
-                                editingGeom.branches,
-                                bIdx,
-                                pIdx
-                              );
-                              onUpdateGeometry(
-                                editorRiverId,
-                                { ...editingGeom, branches: nextBranches },
-                                true
-                              );
-                            }}
-                          >
-                            <title>Sürükle: Taşı · Sağ tık / Shift+Tık: Noktayı sil</title>
-                          </circle>
-                        ))}
+                              }}
+                            >
+                              <circle
+                                cx={pt.x}
+                                cy={pt.y}
+                                r={vertexRadius * 2.2}
+                                fill="transparent"
+                              />
+                              <circle
+                                data-editor-vertex={`${bIdx}:${pIdx}`}
+                                cx={pt.x}
+                                cy={pt.y}
+                                r={isVtxHovered ? vertexRadius * 1.25 : vertexRadius}
+                                fill={
+                                  isVtxHovered
+                                    ? 'rgba(254, 215, 170, 0.92)'
+                                    : 'rgba(255, 255, 255, 0.45)'
+                                }
+                                stroke={isVtxHovered ? '#EA580C' : '#C2410C'}
+                                strokeWidth={Number(
+                                  ((isVtxHovered ? 1.5 : 1.2) / editorZoomScale).toFixed(2)
+                                )}
+                                className="cursor-default"
+                              >
+                                <title>Sürükle: Taşı · Sağ tık / Shift+Tık: Noktayı sil</title>
+                              </circle>
+                            </g>
+                          );
+                        })}
                       </g>
                     ))}
                   </g>
@@ -779,8 +875,12 @@ export function TurkeyRiverMap({
                   style={{
                     left: `${leftPct}%`,
                     top: `${topPct}%`,
+                    transform:
+                      pinCounterScale < 1
+                        ? `translate(-50%, -50%) scale(${pinCounterScale})`
+                        : 'translate(-50%, -50%)',
                   }}
-                  className={`absolute -translate-x-1/2 -translate-y-1/2 ${
+                  className={`absolute ${
                     disablePinPointer ? 'pointer-events-none' : 'pointer-events-auto'
                   }`}
                 >
@@ -926,7 +1026,7 @@ export function TurkeyRiverMap({
                 )}
               </div>
               <span className="text-slate-500 dark:text-slate-400">
-                İnce düzeltme için sağ üstten haritayı %350’ye kadar yakınlaştırabilirsiniz.
+                İnce düzeltme için sağ üstten haritayı %800’e kadar yakınlaştırabilirsiniz (veya Ctrl + tekerlek).
               </span>
             </>
           ) : (

@@ -4,15 +4,24 @@ import type {
   RiverGeometry,
 } from '../types/geography';
 import type { HiddenBlockMap, TextOverrideMap } from '../utils/textOverrides';
+import type { AtlasCatalogOverridesMap } from '../utils/mapCatalogOverrides';
 
 type NonRiverAtlasModuleId = Exclude<BuiltInAtlasModuleId, 'turkiye-akarsulari'>;
 
 /**
- * Published default overrides exported from Admin Panel on 2026-12-12T14:20:17.015Z.
+ * Published default overrides exported from Admin Panel on 2026-12-13T07:20:00.000Z.
  * Baked into source defaults so every fresh visitor sees the updated maps,
- * cover images, texts, and layout without relying on browser localStorage.
+ * cover images, texts, catalog exclusions, and layout without relying on browser localStorage.
  */
-export const PUBLISHED_DEFAULTS_VERSION = "2026-12-12T14:20:17.015Z";
+export const PUBLISHED_DEFAULTS_VERSION = "2026-12-13T07:20:00.000Z";
+
+export const PUBLISHED_DEFAULT_ATLAS_CATALOG_OVERRIDES: AtlasCatalogOverridesMap = {
+  "dunya-akarsulari": {
+    added: [],
+    renamed: {},
+    deletedIds: ["murray", "firat-nehri", "dicle-nehri"],
+  },
+};
 
 export const PUBLISHED_DEFAULT_TEXT_OVERRIDES: TextOverrideMap = {
   "anasayfa::p::jnib5g": "40 akarsu, 22 göl, 32 kıvrım-kırık dağı, 12 volkanik dağ, 20 ova, 13 plato ve 21 körfez-yarımadayla Türkiye’nin  fiziki coğrafyasını  haritalar üzerinde oynayarak öğrenin.",
@@ -5358,184 +5367,111 @@ export const PUBLISHED_DEFAULT_ATLAS_EDITS: Partial<
     "nil": {
       "lines": [
         [
-          [
-            1139,
-            630
-          ],
-          [
-            1144,
-            624
-          ],
-          [
-            1145,
-            613
-          ],
-          [
-            1137,
-            587
-          ],
-          [
-            1148,
-            580
-          ],
-          [
-            1148,
-            553
-          ],
-          [
-            1156,
-            540
-          ],
-          [
-            1152,
-            530
-          ],
-          [
-            1143,
-            536
-          ],
-          [
-            1139,
-            533
-          ],
-          [
-            1146,
-            514
-          ],
-          [
-            1151,
-            500
-          ],
-          [
-            1150,
-            493
-          ],
-          [
-            1141,
-            484
-          ],
-          [
-            1141,
-            475
-          ]
+          [1139, 630],
+          [1144, 624],
+          [1145, 613],
+          [1137, 587],
+          [1148, 580],
+          [1148, 553],
+          [1156, 540],
+          [1152, 530],
+          [1143, 536],
+          [1139, 533],
+          [1146, 514],
+          [1151, 500],
+          [1150, 493],
+          [1141, 484],
+          [1147, 461]
         ]
       ]
     },
     "yenisey": {
-      "coords": [
-        1453,
-        247
-      ],
+      "coords": [1453, 247],
       "lines": [
         [
-          [
-            1510,
-            327
-          ],
-          [
-            1497,
-            330
-          ],
-          [
-            1473,
-            325
-          ],
-          [
-            1466,
-            302
-          ],
-          [
-            1479,
-            291
-          ],
-          [
-            1474,
-            273
-          ],
-          [
-            1529,
-            275
-          ],
-          [
-            1533,
-            291
-          ],
-          [
-            1541,
-            313
-          ],
-          [
-            1528,
-            276
-          ],
-          [
-            1473,
-            271
-          ],
-          [
-            1471,
-            270
-          ],
-          [
-            1464,
-            258
-          ],
-          [
-            1456,
-            243
-          ],
-          [
-            1447,
-            231
-          ],
-          [
-            1449,
-            215
-          ],
-          [
-            1443,
-            195
-          ],
-          [
-            1437,
-            174
-          ],
-          [
-            1447,
-            215
-          ],
-          [
-            1481,
-            224
-          ],
-          [
-            1523,
-            227
-          ],
-          [
-            1536,
-            230
-          ],
-          [
-            1548,
-            228
-          ],
-          [
-            1563,
-            236
-          ],
-          [
-            1558,
-            251
-          ],
-          [
-            1563,
-            270
-          ],
-          [
-            1554,
-            283
-          ]
+          [1510, 327],
+          [1497, 330],
+          [1473, 325],
+          [1466, 302],
+          [1479, 291],
+          [1474, 273],
+          [1529, 275],
+          [1533, 291],
+          [1541, 313],
+          [1528, 276],
+          [1473, 271],
+          [1471, 270],
+          [1464, 258],
+          [1456, 243],
+          [1447, 231],
+          [1449, 215],
+          [1443, 195],
+          [1437, 174],
+          [1447, 215],
+          [1481, 224],
+          [1523, 227],
+          [1536, 230],
+          [1548, 228],
+          [1563, 236],
+          [1558, 251],
+          [1563, 270],
+          [1554, 283]
+        ]
+      ]
+    },
+    "dinyester": {
+      "lines": [
+        [
+          [1088, 342],
+          [1100, 350],
+          [1112, 360],
+          [1126, 372]
+        ]
+      ]
+    },
+    "kongo": {
+      "coords": [1074, 660],
+      "lines": [
+        [
+          [1086, 697],
+          [1091, 696],
+          [1088, 674],
+          [1083, 669],
+          [1083, 660],
+          [1062, 649],
+          [1074, 625],
+          [1095, 626],
+          [1116, 633],
+          [1117, 664],
+          [1113, 632],
+          [1076, 626],
+          [1077, 617],
+          [1109, 614],
+          [1127, 617],
+          [1113, 616],
+          [1097, 611],
+          [1077, 611],
+          [1070, 655],
+          [1059, 659],
+          [1040, 673]
+        ]
+      ]
+    },
+    "nijer": {
+      "coords": [971, 549],
+      "lines": [
+        [
+          [940, 584],
+          [939, 563],
+          [949, 562],
+          [950, 547],
+          [959, 540],
+          [967, 540],
+          [996, 575],
+          [998, 582],
+          [1006, 588],
+          [1008, 602],
+          [1005, 608]
         ]
       ]
     }

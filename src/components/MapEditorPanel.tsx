@@ -60,7 +60,7 @@ const TOOL_HINTS: Record<EditorTool, string> = {
   draw: 'Haritada akarsuyun üzerinden basılı tutarak çizgiyi baştan çizin.',
   branch: 'Mevcut çizgiyi koruyarak akarsuya yeni bir kol çizin.',
   'edit-points':
-    'Numaralı pinden veya çizgiden tutup sürükleyerek tüm akarsuyu kaydırın; turuncu noktaları çekerek şekli düzeltin, kesikli ara noktadan çekip yeni kıvrım ekleyin.',
+    'Turuncu noktaları ok imleciyle tutup şekli düzeltin, kesikli ara noktadan çekip yeni kıvrım ekleyin. Tüm akarsuyu kaydırmak için numaralı pinden sürükleyin.',
   'move-pin': 'Numaralı pini yerleştirmek istediğiniz konuma tıklayın veya sürükleyin.',
   pan: 'Yakınlaştırılmış haritada gezinmek için sürükleyin.',
 };

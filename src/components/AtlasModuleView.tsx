@@ -6,6 +6,7 @@ import {
   CheckCircle2,
   Clock,
   Compass,
+  GitBranch,
   GraduationCap,
   GripVertical,
   Lightbulb,
@@ -13,11 +14,13 @@ import {
   Maximize2,
   Minimize2,
   Pencil,
+  PenTool,
   Plus,
   RotateCcw,
   Save,
   Search,
   ShieldCheck,
+  SlidersHorizontal,
   Sparkles,
   Target,
   Trash2,
@@ -47,6 +50,7 @@ import {
   WORLD_MAP_WIDTH,
   getEffectiveAtlasFeature,
   parseCustomAtlasEdits,
+  removeAtlasLineBranch,
   scaleAtlasZoneByFactor,
   subdivideLongestAtlasLine,
   updateAtlasZoneAt,
@@ -83,7 +87,10 @@ import {
   type AtlasModuleCatalogOverride,
 } from '../utils/mapCatalogOverrides';
 import { CalloutArmStage, ColoredChoiceChip } from './CalloutArmStage';
-import { InteractiveAtlasMap } from './InteractiveAtlasMap';
+import {
+  InteractiveAtlasMap,
+  type AtlasLinearEditorTool,
+} from './InteractiveAtlasMap';
 import { useMobileLandscapeContext } from '../hooks/useMobileLandscape';
 
 interface AtlasModuleViewProps {
@@ -242,8 +249,14 @@ export function AtlasModuleView({
     () => effectiveEntries[0]?.id ?? null
   );
   const [editorSelectedZoneIndex, setEditorSelectedZoneIndex] = useState(0);
+  const [editorLinearTool, setEditorLinearTool] =
+    useState<AtlasLinearEditorTool>('edit-points');
   const [linkPinDragToShape, setLinkPinDragToShape] = useState(true);
   const [saveToast, setSaveToast] = useState<string | null>(null);
+
+  useEffect(() => {
+    setEditorLinearTool('edit-points');
+  }, [mode]);
 
   // Add / Rename / Delete Feature state inside Editor mode
   const [showAddFeatureForm, setShowAddFeatureForm] = useState(false);
@@ -1288,11 +1301,18 @@ export function AtlasModuleView({
                         editorMode={mode === 'duzenle'}
                         editorSelectedEntryId={editorSelectedEntryId}
                         editorSelectedZoneIndex={editorSelectedZoneIndex}
+                        editorLinearTool={editorLinearTool}
                         linkPinDragToShape={linkPinDragToShape}
                         customEdits={draftEdits}
                         instructionText={
                           mode === 'duzenle'
-                            ? 'Numaralı pinleri sürükleyip taşıyın; alanları kenar/köşe tutamaçlarından büyütüp döndürün, çizgileri köşe ve ara noktalardan şekillendirin.'
+                            ? editorLinearTool === 'branch'
+                              ? 'Harita üzerinde basılı tutup sürükleyerek seçili akarsuya yeni yan kol çizin.'
+                              : editorLinearTool === 'draw'
+                                ? 'Harita üzerinde basılı tutup sürükleyerek akarsu ana kolunu baştan çizin.'
+                                : editorLinearTool === 'move-pin'
+                                  ? 'Haritada pini yerleştirmek istediğiniz konuma tıklayın veya sürükleyin (çizgi sabit kalır).'
+                                  : 'Numaralı pinleri sürükleyip taşıyın; alanları kenar/köşe tutamaçlarından büyütüp döndürün, çizgileri köşe ve ara noktalardan şekillendirin.'
                             : mode === 'eslestirme'
                               ? selectedListEntryId
                                 ? `Seçili: ${entriesById[selectedListEntryId]?.name} — Haritada ilgili numaraya veya alana tıklayın`
@@ -1305,6 +1325,7 @@ export function AtlasModuleView({
                         }
                         onFeatureClick={handleFeatureClick}
                         onSelectEditorZone={setEditorSelectedZoneIndex}
+                        onEditorLinearToolChange={setEditorLinearTool}
                         onFeatureDrop={mode === 'eslestirme' ? handleFeatureDrop : undefined}
                         onFeatureHover={setHoveredEntryId}
                         onUpdateFeatureEdit={handleUpdateFeatureEdit}
@@ -2116,17 +2137,127 @@ export function AtlasModuleView({
                                   </div>
                                 )}
 
-                                {/* Linear Vertex Reshape Controls */}
+                                {/* Linear Vertex & Branch Reshape Controls */}
                                 {selLines.length > 0 && (
                                   <div className="space-y-2 pt-1 border-t border-slate-200/80 dark:border-slate-800">
                                     <div className="flex items-center justify-between text-[11px]">
                                       <span className="font-semibold text-slate-600 dark:text-slate-300">
                                         Çizgisel Düzeltme
                                       </span>
-                                      <span className="font-mono text-slate-500 tabular-nums">
+                                      <span
+                                        data-testid="atlas-branch-summary"
+                                        className="font-mono text-slate-500 tabular-nums"
+                                      >
                                         {selLines.length} kol · {totalLineVertices} nokta
                                       </span>
                                     </div>
+                                    <div className="grid grid-cols-2 gap-1.5">
+                                      <button
+                                        type="button"
+                                        data-testid="sidebar-atlas-edit-points-btn"
+                                        aria-pressed={editorLinearTool === 'edit-points'}
+                                        onClick={() => setEditorLinearTool('edit-points')}
+                                        className={`inline-flex items-center justify-center gap-1.5 rounded-md border px-2 py-1.5 text-[11px] font-semibold transition-colors cursor-pointer ${
+                                          editorLinearTool === 'edit-points'
+                                            ? 'border-orange-600 bg-orange-600 text-white shadow-xs'
+                                            : 'border-slate-200 bg-white text-slate-700 hover:bg-slate-100 dark:border-slate-700 dark:bg-slate-900 dark:text-slate-200'
+                                        }`}
+                                      >
+                                        <SlidersHorizontal className="h-3.5 w-3.5" />
+                                        Nokta Düzenle
+                                      </button>
+                                      <button
+                                        type="button"
+                                        data-testid="sidebar-atlas-move-pin-btn"
+                                        aria-pressed={editorLinearTool === 'move-pin'}
+                                        onClick={() =>
+                                          setEditorLinearTool((prev) =>
+                                            prev === 'move-pin' ? 'edit-points' : 'move-pin'
+                                          )
+                                        }
+                                        className={`inline-flex items-center justify-center gap-1.5 rounded-md border px-2 py-1.5 text-[11px] font-semibold transition-colors cursor-pointer ${
+                                          editorLinearTool === 'move-pin'
+                                            ? 'border-orange-600 bg-orange-600 text-white shadow-xs'
+                                            : 'border-amber-200 bg-amber-50/70 text-amber-900 hover:bg-amber-100 dark:border-amber-900/60 dark:bg-amber-950/40 dark:text-amber-200'
+                                        }`}
+                                      >
+                                        <MapPin className="h-3.5 w-3.5" />
+                                        Pin Taşı
+                                      </button>
+                                      <button
+                                        type="button"
+                                        data-testid="sidebar-atlas-add-branch-btn"
+                                        aria-pressed={editorLinearTool === 'branch'}
+                                        onClick={() =>
+                                          setEditorLinearTool((prev) =>
+                                            prev === 'branch' ? 'edit-points' : 'branch'
+                                          )
+                                        }
+                                        className={`inline-flex items-center justify-center gap-1.5 rounded-md border px-2 py-1.5 text-[11px] font-semibold transition-colors cursor-pointer ${
+                                          editorLinearTool === 'branch'
+                                            ? 'border-orange-600 bg-orange-600 text-white shadow-xs'
+                                            : 'border-orange-200 bg-orange-50/70 text-orange-800 hover:bg-orange-100 dark:border-orange-900/60 dark:bg-orange-950/40 dark:text-orange-200'
+                                        }`}
+                                      >
+                                        <GitBranch className="h-3.5 w-3.5" />
+                                        Kol Ekle
+                                      </button>
+                                      <button
+                                        type="button"
+                                        data-testid="sidebar-atlas-redraw-btn"
+                                        aria-pressed={editorLinearTool === 'draw'}
+                                        onClick={() =>
+                                          setEditorLinearTool((prev) =>
+                                            prev === 'draw' ? 'edit-points' : 'draw'
+                                          )
+                                        }
+                                        className={`inline-flex items-center justify-center gap-1.5 rounded-md border px-2 py-1.5 text-[11px] font-semibold transition-colors cursor-pointer ${
+                                          editorLinearTool === 'draw'
+                                            ? 'border-orange-600 bg-orange-600 text-white shadow-xs'
+                                            : 'border-slate-200 bg-white text-slate-700 hover:bg-slate-100 dark:border-slate-700 dark:bg-slate-900 dark:text-slate-200'
+                                        }`}
+                                      >
+                                        <PenTool className="h-3.5 w-3.5" />
+                                        Yeniden Çiz
+                                      </button>
+                                    </div>
+                                    {editorLinearTool === 'move-pin' && (
+                                      <p className="rounded-md border border-amber-200 bg-amber-50 px-2 py-1.5 text-[11px] font-medium text-amber-950 dark:border-amber-900/60 dark:bg-amber-950/40 dark:text-amber-200">
+                                        Pin Taşı aktif: Haritada pini yerleştirmek istediğiniz yere tıklayın veya sürükleyin (çizgi sabit kalır).
+                                      </p>
+                                    )}
+                                    {editorLinearTool === 'branch' && (
+                                      <p className="rounded-md border border-orange-200 bg-orange-50 px-2 py-1.5 text-[11px] font-medium text-orange-900 dark:border-orange-900/60 dark:bg-orange-950/40 dark:text-orange-200">
+                                        Kol Ekle aktif: Haritada basılı tutup sürükleyerek yeni yan kol çizin.
+                                      </p>
+                                    )}
+                                    {editorLinearTool === 'draw' && (
+                                      <p className="rounded-md border border-orange-200 bg-orange-50 px-2 py-1.5 text-[11px] font-medium text-orange-900 dark:border-orange-900/60 dark:bg-orange-950/40 dark:text-orange-200">
+                                        Yeniden Çiz aktif: Haritada sürükleyerek ana çizgiyi baştan çizin.
+                                      </p>
+                                    )}
+                                    {selLines.length > 1 && (
+                                      <button
+                                        type="button"
+                                        data-testid="sidebar-atlas-remove-branch-btn"
+                                        onClick={() => {
+                                          const baseOv = draftEdits[selFeature.entryId] ?? {};
+                                          const nextLines = removeAtlasLineBranch(
+                                            selLines,
+                                            selLines.length - 1
+                                          );
+                                          handleUpdateFeatureEdit(
+                                            selFeature.entryId,
+                                            { ...baseOv, lines: nextLines },
+                                            true
+                                          );
+                                        }}
+                                        className="inline-flex w-full items-center justify-center gap-1.5 rounded-md border border-rose-200 bg-rose-50/70 px-2.5 py-1.5 text-[11px] font-semibold text-rose-700 hover:bg-rose-100 dark:border-rose-900/60 dark:bg-rose-950/40 dark:text-rose-300 cursor-pointer"
+                                      >
+                                        <Trash2 className="h-3.5 w-3.5" />
+                                        Son Kolu Sil ({selLines.length}. kol)
+                                      </button>
+                                    )}
                                     <button
                                       type="button"
                                       onClick={() => {
@@ -2148,7 +2279,7 @@ export function AtlasModuleView({
                                       Ara Kıvrım Noktası Ekle
                                     </button>
                                     <p className="text-[11px] leading-relaxed text-slate-500 dark:text-slate-400">
-                                      Pinden çekerek tüm çizgiyi taşıyın; turuncu köşeleri sürükleyip şekli düzeltin, kesikli ara noktadan çekip yeni kıvrım ekleyin, sağ tıkla silin.
+                                      Nokta Düzenle modunda turuncu noktaları ok imleciyle tutup şekli düzeltin, kesikli ara noktadan kıvrım ekleyin, sağ tıkla silin. Tüm çizgiyi taşımak için numaralı pinden sürükleyin.
                                     </p>
                                   </div>
                                 )}

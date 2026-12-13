@@ -458,6 +458,51 @@ export function removeAtlasLineVertex(
   });
 }
 
+export function simplifyAtlasSvgPoints(
+  points: [number, number][],
+  minDistance = 14
+): [number, number][] {
+  if (points.length <= 2) return points;
+  const result: [number, number][] = [points[0]];
+  for (let i = 1; i < points.length - 1; i++) {
+    const prev = result[result.length - 1];
+    const curr = points[i];
+    if (Math.hypot(curr[0] - prev[0], curr[1] - prev[1]) >= minDistance) {
+      result.push(curr);
+    }
+  }
+  const last = points[points.length - 1];
+  const prevLast = result[result.length - 1];
+  if (Math.hypot(last[0] - prevLast[0], last[1] - prevLast[1]) >= 2) {
+    result.push(last);
+  }
+  return result;
+}
+
+export function appendAtlasLineBranch(
+  lines: [number, number][][],
+  newBranch: [number, number][]
+): [number, number][][] {
+  if (newBranch.length < 2) return lines;
+  return [...lines, newBranch];
+}
+
+export function removeAtlasLineBranch(
+  lines: [number, number][][],
+  lineIndex: number
+): [number, number][][] {
+  if (lines.length <= 1) return lines;
+  if (lineIndex < 0 || lineIndex >= lines.length) return lines;
+  return lines.filter((_, idx) => idx !== lineIndex);
+}
+
+export function replaceAtlasLineBranches(
+  newMainBranch: [number, number][]
+): [number, number][][] {
+  if (newMainBranch.length < 2) return [];
+  return [newMainBranch];
+}
+
 export function subdivideLongestAtlasLine(
   lines: [number, number][][],
   kind: 'turkiye' | 'dunya',
@@ -519,3 +564,68 @@ export function translateAtlasFeatureSvgDelta(
   }
   return next;
 }
+
+export const EDITOR_MAX_ZOOM = 8;
+
+export function stepMapZoom(
+  currentZoom: number,
+  direction: 'in' | 'out',
+  options: { editorMode: boolean; maxZoom: number; standardStep?: number }
+): number {
+  const { editorMode, maxZoom, standardStep = 0.25 } = options;
+  if (!editorMode) {
+    const delta = direction === 'in' ? standardStep : -standardStep;
+    return Math.max(1, Math.min(maxZoom, Number((currentZoom + delta).toFixed(2))));
+  }
+
+  // Progressive editor zoom stops: 1 -> 1.5 -> 2 -> 2.5 -> 3 -> 4 -> 5 -> 6 -> 7 -> 8
+  const step =
+    direction === 'in'
+      ? currentZoom >= 3
+        ? 1
+        : 0.5
+      : currentZoom > 3
+        ? 1
+        : 0.5;
+  const next = direction === 'in' ? currentZoom + step : currentZoom - step;
+  return Math.max(1, Math.min(maxZoom, Number(next.toFixed(2))));
+}
+
+export interface AtlasEditorVisualMetrics {
+  selectedLineStroke: number;
+  unselectedLineStroke: number;
+  draftStroke: number;
+  draftDotRadius: number;
+  vertexRadius: number;
+  midpointRadius: number;
+  handleStroke: number;
+}
+
+export function computeAtlasEditorVisualMetrics(
+  widthScale: number,
+  zoom: number
+): AtlasEditorVisualMetrics {
+  const safeScale = Math.max(0.5, widthScale);
+  const zoomFactor = Math.pow(Math.max(1, zoom), 0.68);
+  const round2 = (v: number) => Number(v.toFixed(2));
+  return {
+    selectedLineStroke: round2((1.15 * safeScale) / zoomFactor),
+    unselectedLineStroke: round2((0.85 * safeScale) / zoomFactor),
+    draftStroke: round2((1.35 * safeScale) / zoomFactor),
+    draftDotRadius: round2((2.4 * safeScale) / zoomFactor),
+    vertexRadius: round2((2.5 * safeScale) / zoomFactor),
+    midpointRadius: round2((1.85 * safeScale) / zoomFactor),
+    handleStroke: round2((0.85 * safeScale) / zoomFactor),
+  };
+}
+
+export function moveAtlasPinOnly(
+  baseOverride: AtlasFeatureOverride,
+  nextCoords: [number, number]
+): AtlasFeatureOverride {
+  return {
+    ...baseOverride,
+    coords: nextCoords,
+  };
+}
+
