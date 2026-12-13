@@ -24,7 +24,7 @@ export const PUBLISHED_DEFAULT_ATLAS_CATALOG_OVERRIDES: AtlasCatalogOverridesMap
 };
 
 export const PUBLISHED_DEFAULT_TEXT_OVERRIDES: TextOverrideMap = {
-  "anasayfa::p::jnib5g": "40 akarsu, 22 göl, 32 kıvrım-kırık dağı, 12 volkanik dağ, 20 ova, 13 plato ve 21 körfez-yarımadayla Türkiye’nin  fiziki coğrafyasını  haritalar üzerinde oynayarak öğrenin.",
+  "anasayfa::p::jnib5g": "40 akarsu, 25 göl, 32 kıvrım-kırık dağı, 12 volkanik dağ, 20 ova, 13 plato ve 25 körfez-yarımadayla Türkiye’nin fiziki coğrafyasını haritalar üzerinde oynayarak öğrenin.",
   "anasayfa::p::54z40p": "Coğrafya Atlası · Eğitim Platformu ( Türkiye ve Dünya Coğrafyası Modülleri )",
   "anasayfa::span::1d4mozu": "Soru Bankası",
   "anasayfa::span::1jjaqs7": "Soru Bankası",

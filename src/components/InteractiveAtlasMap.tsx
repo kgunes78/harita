@@ -1591,19 +1591,14 @@ export function InteractiveAtlasMap({
                       : '#0284C7'
                     : state.isMatched
                       ? matchedStroke
-                      : isLakesModule
-                        ? 'transparent'
-                        : editorMode && isCustomEdit
-                          ? '#FEF3C7'
-                          : '#FFFFFF';
+                      : 'transparent';
 
-                const circleFillOpacity = isLakesModule
-                  ? state.isWrong || state.isSelected
-                    ? 0.82
+                const circleFillOpacity =
+                  state.isWrong || state.isSelected
+                    ? 0.84
                     : state.isMatched
                       ? 0.22
-                      : 0
-                  : 1;
+                      : 0;
 
                 const circleStroke = state.isWrong
                   ? '#991B1B'
@@ -1612,32 +1607,25 @@ export function InteractiveAtlasMap({
                       ? '#C2410C'
                       : '#0369A1'
                     : state.isMatched
-                      ? isLakesModule
-                        ? matchedStroke
-                        : '#FFFFFF'
+                      ? matchedStroke
                       : editorMode
-                        ? '#D97706'
+                        ? isCustomEdit
+                          ? '#B45309'
+                          : '#D97706'
                         : feature.accentColor;
 
                 const textFill =
-                  state.isWrong ||
-                  state.isSelected ||
-                  (state.isMatched && !isLakesModule)
-                    ? '#FFFFFF'
-                    : '#0F172A';
-
-                const needsLakeTextHalo =
-                  isLakesModule && !state.isWrong && !state.isSelected;
+                  state.isWrong || state.isSelected ? '#FFFFFF' : '#0F172A';
 
                 return (
                   <g
                     key={`pin-${feature.entryId}`}
                     data-callout-target={feature.entryId}
                     data-pin-matched={state.isMatched ? 'true' : 'false'}
-                    data-lake-transparent={isLakesModule ? 'true' : 'false'}
+                    data-pin-transparent="true"
                     transform={`translate(${px}, ${py})`}
                     opacity={
-                      state.isMatched && !state.isSelected && !state.isHovered ? 0.4 : 1
+                      state.isMatched && !state.isSelected && !state.isHovered ? 0.45 : 1
                     }
                     role="button"
                     tabIndex={0}
@@ -1699,8 +1687,9 @@ export function InteractiveAtlasMap({
                       r={pinRadius}
                       fill={circleFill}
                       fillOpacity={circleFillOpacity}
+                      pointerEvents="all"
                       stroke={circleStroke}
-                      strokeOpacity={isLakesModule && !state.isSelected && !state.isHovered ? 0.85 : 1}
+                      strokeOpacity={!state.isSelected && !state.isHovered ? 0.88 : 1}
                       strokeWidth={Number(
                         (
                           (isLakesModule
@@ -1708,8 +1697,8 @@ export function InteractiveAtlasMap({
                               ? 1.45
                               : 1.05
                             : useImageBase
-                              ? 2.1
-                              : 1.5) / editorPinZoomDivisor
+                              ? 1.9
+                              : 1.35) / editorPinZoomDivisor
                         ).toFixed(2)
                       )}
                     />
@@ -1719,16 +1708,9 @@ export function InteractiveAtlasMap({
                       fontSize={pinFontSize}
                       fontWeight={700}
                       fill={textFill}
-                      stroke={needsLakeTextHalo ? '#FFFFFF' : undefined}
-                      strokeWidth={
-                        needsLakeTextHalo
-                          ? Number(((useImageBase ? 2.4 : 1.7) / editorPinZoomDivisor).toFixed(2))
-                          : undefined
-                      }
-                      strokeOpacity={needsLakeTextHalo ? 0.9 : undefined}
                       style={{
                         fontFamily: 'Tahoma, Geneva, sans-serif',
-                        paintOrder: needsLakeTextHalo ? 'stroke fill' : undefined,
+                        pointerEvents: 'none',
                       }}
                     >
                       {feature.pinNumber}

@@ -163,12 +163,13 @@ test('computeOverlayButtonSlots guarantees zero collisions with all 40 Turkish r
   }
 });
 
-test('Turkey bays and peninsulas module has all 9 requested pairs split into 21 separate entries and updated cover images', () => {
+test('Turkey bays and peninsulas module has all 25 entries including Kuşadası, Güllük, Mersin bays and Dilek Peninsula', () => {
   const baysModule = ATLAS_MODULES_BY_ID['turkiye-korfez-yarimada'];
-  assert.equal(baysModule.entries.length, 21);
+  assert.equal(baysModule.entries.length, 25);
 
   const expectedIds = [
     'antalya-korfezi',
+    'mersin-korfezi',
     'iskenderun-korfezi',
     'catalca-yarimadasi',
     'kocaeli-yarimadasi',
@@ -176,6 +177,8 @@ test('Turkey bays and peninsulas module has all 9 requested pairs split into 21 
     'bodrum-yarimadasi',
     'gelibolu-yarimadasi',
     'biga-yarimadasi',
+    'kusadasi-korfezi',
+    'gulluk-korfezi',
     'gokova-korfezi',
     'fethiye-korfezi',
     'izmir-korfezi',
@@ -189,6 +192,7 @@ test('Turkey bays and peninsulas module has all 9 requested pairs split into 21 
     'kapidag-yarimadasi',
     'sinop-yarimadasi',
     'cesme-karaburun',
+    'dilek-yarimadasi',
   ];
 
   const actualIds = new Set(baysModule.entries.map((e) => e.id));

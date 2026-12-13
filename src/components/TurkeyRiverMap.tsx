@@ -947,26 +947,27 @@ export function TurkeyRiverMap({
                           : `${river.pinNumber} numaralı akarsu noktası`
                     }
                     aria-pressed={isSelected || isEditingThis}
+                    data-pin-transparent="true"
                     className={`flex items-center justify-center rounded-full font-mono font-bold tabular-nums transition-all duration-150 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-sky-600 cursor-pointer ${
                       compact
                         ? 'h-3.5 w-3.5 text-[8px]'
                         : 'h-4 w-4 sm:h-[18px] sm:w-[18px] text-[8.5px] sm:text-[9px]'
                     } ${
                       isEditingThis
-                        ? 'scale-115 border-2 border-white bg-orange-600 text-white shadow-md ring-4 ring-orange-300/80 dark:border-slate-900'
+                        ? 'scale-115 border-2 border-orange-900/30 bg-orange-600/85 text-white shadow-md ring-4 ring-orange-300/80'
                         : isWrong
-                          ? 'animate-gentle-shake border-2 border-white bg-rose-600 text-white shadow-md ring-2 ring-rose-300 dark:border-slate-900'
+                          ? 'animate-gentle-shake border-2 border-rose-900/30 bg-rose-600/85 text-white shadow-md ring-2 ring-rose-300'
                           : isMatched
-                            ? `border border-white/90 bg-emerald-600 text-white shadow-xs dark:border-slate-900 ${
+                            ? `border border-transparent bg-emerald-600 text-white ${
                                 hoveredRiverId === river.id
                                   ? 'opacity-95 scale-110'
                                   : 'opacity-40 hover:opacity-95'
                               }`
                             : isSelected || isDragTarget
-                              ? 'scale-115 border-[1.5px] border-white bg-sky-700 text-white shadow-md ring-3 ring-sky-300/80 dark:border-slate-900 dark:bg-sky-500'
+                              ? 'scale-115 border-[1.5px] border-sky-900/30 bg-sky-700/85 text-white shadow-md ring-3 ring-sky-300/80 dark:bg-sky-500/85'
                               : editorMode
-                                ? 'border border-slate-400 bg-white/85 text-slate-700 hover:bg-orange-50 dark:border-slate-500 dark:bg-slate-900/85 dark:text-slate-200'
-                                : 'border-[1.5px] border-sky-800 bg-white/95 text-slate-900 shadow-xs hover:scale-110 hover:bg-sky-50 dark:border-sky-400 dark:bg-slate-900/95 dark:text-slate-100'
+                                ? 'border border-slate-600/80 bg-transparent text-slate-900 hover:bg-orange-500/15'
+                                : 'border-[1.5px] border-sky-800/90 bg-transparent text-slate-950 hover:scale-110 hover:bg-sky-500/15'
                     }`}
                   >
                     {isMatched ? (

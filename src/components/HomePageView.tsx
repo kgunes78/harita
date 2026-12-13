@@ -178,7 +178,7 @@ export function HomePageView({
 
           <div className="flex flex-1 flex-col p-6 space-y-5">
             <p className="text-sm leading-relaxed text-slate-600 dark:text-slate-300">
-              40 akarsu, 25 göl, 32 kıvrım-kırık dağı, 12 volkanik dağ, 20 ova, 13 plato ve 21
+              40 akarsu, 25 göl, 32 kıvrım-kırık dağı, 12 volkanik dağ, 20 ova, 13 plato ve 25
               körfez-yarımadayla Türkiye’nin tüm fiziki coğrafyasını etkileşimli haritalar üzerinde çalışın.
             </p>
 

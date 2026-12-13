@@ -184,16 +184,19 @@ export const LANDMARK_PHOTO_BY_ID: Record<string, string> = {
   'taseli-platosu': '/assets/landforms/taseli-platosu.jpg',
   'erzurum-kars-platosu': '/assets/landforms/erzurum-kars-platosu.jpg',
 
-  // Türkiye Körfez ve Yarımadaları (21)
+  // Türkiye Körfez ve Yarımadaları (25)
   'saros-korfezi': '/assets/landforms/saros-korfezi.jpg',
   'edremit-korfezi': '/assets/landforms/edremit-korfezi.jpg',
   'candarli-korfezi': '/assets/landforms/candarli-korfezi.jpg',
   'izmir-korfezi': '/assets/landforms/izmir-korfezi.jpg',
+  'kusadasi-korfezi': '/assets/landforms/kusadasi-korfezi.jpg',
+  'gulluk-korfezi': '/assets/landforms/gulluk-korfezi.jpg',
   'gokova-korfezi': '/assets/landforms/gokova-korfezi.jpg',
   'fethiye-korfezi': '/assets/landforms/fethiye-korfezi.jpg',
   'izmit-korfezi': '/assets/landforms/izmit-korfezi.jpg',
   'gemlik-korfezi': '/assets/landforms/gemlik-korfezi.jpg',
   'antalya-korfezi': '/assets/landforms/antalya-korfezi.jpg',
+  'mersin-korfezi': '/assets/landforms/mersin-korfezi.jpg',
   'iskenderun-korfezi': '/assets/landforms/iskenderun-korfezi.jpg',
   'gelibolu-yarimadasi': '/assets/landforms/gelibolu-yarimadasi.jpg',
   'biga-yarimadasi': '/assets/landforms/biga-yarimadasi.jpg',
@@ -206,6 +209,7 @@ export const LANDMARK_PHOTO_BY_ID: Record<string, string> = {
   'bodrum-yarimadasi': '/assets/landforms/bodrum-yarimadasi.jpg',
   'datca-yarimadasi': '/assets/landforms/datca-yarimadasi.jpg',
   'cesme-karaburun': '/assets/landforms/cesme-karaburun.jpg',
+  'dilek-yarimadasi': '/assets/landforms/dilek-yarimadasi.jpg',
 
   // Dünya Akarsuları (35)
   nil: '/assets/landforms/nil.jpg',

@@ -37,7 +37,7 @@ test('all 40 Turkish rivers resolve to their own unique authentic landmark JPEG 
   assert.equal(seenSrcs.size, RIVERS.length);
 });
 
-test('all 278 entries across all 14 non-river atlas modules resolve to unique landmark JPEGs', () => {
+test('all 282 entries across all 14 non-river atlas modules resolve to unique landmark JPEGs', () => {
   const nonRiverModules = ATLAS_MODULES.filter(
     (m) => m.id !== 'turkiye-akarsulari'
   );
@@ -60,7 +60,7 @@ test('all 278 entries across all 14 non-river atlas modules resolve to unique la
     }
   }
 
-  assert.equal(totalEntries, 278);
+  assert.equal(totalEntries, 282);
   assert.equal(Object.keys(LANDMARK_PHOTO_BY_ID).length, RIVERS.length + totalEntries);
 });
 
@@ -91,7 +91,11 @@ test('explicit user examples and newly added landmarks resolve to dedicated phot
     ['turkiye-platolari', 'gaziantep-platosu'],
     ['turkiye-platolari', 'sanliurfa-platosu'],
     ['turkiye-korfez-yarimada', 'antalya-korfezi'],
+    ['turkiye-korfez-yarimada', 'mersin-korfezi'],
     ['turkiye-korfez-yarimada', 'iskenderun-korfezi'],
+    ['turkiye-korfez-yarimada', 'kusadasi-korfezi'],
+    ['turkiye-korfez-yarimada', 'gulluk-korfezi'],
+    ['turkiye-korfez-yarimada', 'dilek-yarimadasi'],
     ['turkiye-korfez-yarimada', 'bodrum-yarimadasi'],
     ['turkiye-korfez-yarimada', 'taseli-yarimadasi'],
     ['turkiye-daglari', 'bolkar-daglari'],

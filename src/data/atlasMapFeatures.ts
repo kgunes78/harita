@@ -954,8 +954,24 @@ const BASE_ATLAS_MAP_CONFIGS: Record<NonRiverAtlasModuleId, AtlasModuleMapConfig
         accentColor: '#0284C7',
       },
       {
-        entryId: 'gokova-korfezi',
+        entryId: 'kusadasi-korfezi',
         pinNumber: 5,
+        shape: 'zone',
+        coords: [118, 586],
+        zones: [{ center: [124, 586], rx: 28, ry: 16, rotation: 8 }],
+        accentColor: '#0284C7',
+      },
+      {
+        entryId: 'gulluk-korfezi',
+        pinNumber: 6,
+        shape: 'zone',
+        coords: [190, 662],
+        zones: [{ center: [188, 662], rx: 26, ry: 14, rotation: -12 }],
+        accentColor: '#0284C7',
+      },
+      {
+        entryId: 'gokova-korfezi',
+        pinNumber: 7,
         shape: 'zone',
         coords: [218, 708],
         zones: [{ center: [218, 708], rx: 34, ry: 16 }],
@@ -963,7 +979,7 @@ const BASE_ATLAS_MAP_CONFIGS: Record<NonRiverAtlasModuleId, AtlasModuleMapConfig
       },
       {
         entryId: 'fethiye-korfezi',
-        pinNumber: 6,
+        pinNumber: 8,
         shape: 'zone',
         coords: [318, 768],
         zones: [{ center: [318, 768], rx: 30, ry: 18 }],
@@ -971,7 +987,7 @@ const BASE_ATLAS_MAP_CONFIGS: Record<NonRiverAtlasModuleId, AtlasModuleMapConfig
       },
       {
         entryId: 'izmit-korfezi',
-        pinNumber: 7,
+        pinNumber: 9,
         shape: 'zone',
         coords: [444, 236],
         zones: [{ center: [444, 236], rx: 38, ry: 12 }],
@@ -979,7 +995,7 @@ const BASE_ATLAS_MAP_CONFIGS: Record<NonRiverAtlasModuleId, AtlasModuleMapConfig
       },
       {
         entryId: 'gemlik-korfezi',
-        pinNumber: 8,
+        pinNumber: 10,
         shape: 'zone',
         coords: [370, 278],
         zones: [{ center: [370, 278], rx: 30, ry: 12 }],
@@ -987,15 +1003,23 @@ const BASE_ATLAS_MAP_CONFIGS: Record<NonRiverAtlasModuleId, AtlasModuleMapConfig
       },
       {
         entryId: 'antalya-korfezi',
-        pinNumber: 9,
+        pinNumber: 11,
         shape: 'zone',
         coords: [558, 785],
         zones: [{ center: [558, 785], rx: 66, ry: 32 }],
         accentColor: '#0369A1',
       },
       {
+        entryId: 'mersin-korfezi',
+        pinNumber: 12,
+        shape: 'zone',
+        coords: [910, 816],
+        zones: [{ center: [910, 816], rx: 46, ry: 22, rotation: -22 }],
+        accentColor: '#0369A1',
+      },
+      {
         entryId: 'iskenderun-korfezi',
-        pinNumber: 10,
+        pinNumber: 13,
         shape: 'zone',
         coords: [1080, 775],
         zones: [{ center: [1080, 775], rx: 46, ry: 36 }],
@@ -1003,7 +1027,7 @@ const BASE_ATLAS_MAP_CONFIGS: Record<NonRiverAtlasModuleId, AtlasModuleMapConfig
       },
       {
         entryId: 'gelibolu-yarimadasi',
-        pinNumber: 11,
+        pinNumber: 14,
         shape: 'zone',
         coords: [136, 294],
         zones: [{ center: [136, 294], rx: 28, ry: 14, rotation: -35 }],
@@ -1011,7 +1035,7 @@ const BASE_ATLAS_MAP_CONFIGS: Record<NonRiverAtlasModuleId, AtlasModuleMapConfig
       },
       {
         entryId: 'biga-yarimadasi',
-        pinNumber: 12,
+        pinNumber: 15,
         shape: 'zone',
         coords: [196, 344],
         zones: [{ center: [196, 344], rx: 48, ry: 30 }],
@@ -1019,7 +1043,7 @@ const BASE_ATLAS_MAP_CONFIGS: Record<NonRiverAtlasModuleId, AtlasModuleMapConfig
       },
       {
         entryId: 'catalca-yarimadasi',
-        pinNumber: 13,
+        pinNumber: 16,
         shape: 'zone',
         coords: [316, 184],
         zones: [{ center: [316, 184], rx: 46, ry: 22 }],
@@ -1027,7 +1051,7 @@ const BASE_ATLAS_MAP_CONFIGS: Record<NonRiverAtlasModuleId, AtlasModuleMapConfig
       },
       {
         entryId: 'kocaeli-yarimadasi',
-        pinNumber: 14,
+        pinNumber: 17,
         shape: 'zone',
         coords: [434, 184],
         zones: [{ center: [434, 184], rx: 46, ry: 20 }],
@@ -1035,7 +1059,7 @@ const BASE_ATLAS_MAP_CONFIGS: Record<NonRiverAtlasModuleId, AtlasModuleMapConfig
       },
       {
         entryId: 'kapidag-yarimadasi',
-        pinNumber: 15,
+        pinNumber: 18,
         shape: 'zone',
         coords: [274, 260],
         zones: [{ center: [274, 260], rx: 24, ry: 18 }],
@@ -1043,7 +1067,7 @@ const BASE_ATLAS_MAP_CONFIGS: Record<NonRiverAtlasModuleId, AtlasModuleMapConfig
       },
       {
         entryId: 'sinop-yarimadasi',
-        pinNumber: 16,
+        pinNumber: 19,
         shape: 'zone',
         coords: [945, 108],
         zones: [{ center: [945, 108], rx: 28, ry: 18 }],
@@ -1051,7 +1075,7 @@ const BASE_ATLAS_MAP_CONFIGS: Record<NonRiverAtlasModuleId, AtlasModuleMapConfig
       },
       {
         entryId: 'teke-yarimadasi',
-        pinNumber: 17,
+        pinNumber: 20,
         shape: 'zone',
         coords: [440, 795],
         zones: [{ center: [440, 795], rx: 66, ry: 38 }],
@@ -1059,7 +1083,7 @@ const BASE_ATLAS_MAP_CONFIGS: Record<NonRiverAtlasModuleId, AtlasModuleMapConfig
       },
       {
         entryId: 'taseli-yarimadasi',
-        pinNumber: 18,
+        pinNumber: 21,
         shape: 'zone',
         coords: [732, 800],
         zones: [{ center: [732, 800], rx: 72, ry: 34 }],
@@ -1067,7 +1091,7 @@ const BASE_ATLAS_MAP_CONFIGS: Record<NonRiverAtlasModuleId, AtlasModuleMapConfig
       },
       {
         entryId: 'bodrum-yarimadasi',
-        pinNumber: 19,
+        pinNumber: 22,
         shape: 'zone',
         coords: [152, 684],
         zones: [{ center: [152, 684], rx: 28, ry: 16, rotation: -10 }],
@@ -1075,7 +1099,7 @@ const BASE_ATLAS_MAP_CONFIGS: Record<NonRiverAtlasModuleId, AtlasModuleMapConfig
       },
       {
         entryId: 'datca-yarimadasi',
-        pinNumber: 20,
+        pinNumber: 23,
         shape: 'zone',
         coords: [168, 744],
         zones: [{ center: [168, 744], rx: 34, ry: 14, rotation: -12 }],
@@ -1083,10 +1107,18 @@ const BASE_ATLAS_MAP_CONFIGS: Record<NonRiverAtlasModuleId, AtlasModuleMapConfig
       },
       {
         entryId: 'cesme-karaburun',
-        pinNumber: 21,
+        pinNumber: 24,
         shape: 'zone',
         coords: [94, 535],
         zones: [{ center: [106, 535], rx: 24, ry: 28 }],
+        accentColor: '#0F766E',
+      },
+      {
+        entryId: 'dilek-yarimadasi',
+        pinNumber: 25,
+        shape: 'zone',
+        coords: [148, 622],
+        zones: [{ center: [152, 622], rx: 24, ry: 12, rotation: -8 }],
         accentColor: '#0F766E',
       },
     ],
