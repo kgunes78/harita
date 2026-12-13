@@ -946,7 +946,6 @@ export function parseCustomModules(raw: string | null): CustomModuleRecord[] {
               : 'Harita düzenleyici üzerinden kendi coğrafi unsurlarınızı ekleyip çalışabileceğiniz özel modül.',
           categories: categories.length > 0 ? categories : ['Genel'],
           entries: Array.isArray(rec.module.entries) ? rec.module.entries : [],
-          quiz: Array.isArray(rec.module.quiz) ? rec.module.quiz : [],
           isCustom: true,
         },
         mapConfig: {
@@ -1033,7 +1032,7 @@ export function createCustomModuleRecord(params: {
   const gradeTag = params.gradeTag?.trim() || 'TYT • AYT • KPSS';
   const intro =
     params.intro?.trim() ||
-    `${title} modülü harita düzenleyici ile oluşturulmuştur. Harita Düzenle modundan yeni coğrafi unsurlar ekleyip eşleştirme ve sınav oyunlarında kullanabilirsiniz.`;
+    `${title} modülü harita düzenleyici ile oluşturulmuştur. Harita Düzenle modundan yeni coğrafi unsurlar ekleyip eşleştirme ve haritada bulma çalışmalarında kullanabilirsiniz.`;
 
   return {
     module: {
@@ -1047,7 +1046,6 @@ export function createCustomModuleRecord(params: {
       intro,
       categories: finalCategories,
       entries: [],
-      quiz: [],
       isCustom: true,
     },
     mapConfig: {

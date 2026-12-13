@@ -15,7 +15,6 @@ export type PlatformTab =
   | 'ogrenme'
   | 'oyun'
   | 'rehber'
-  | 'sinav'
   | 'ilerleme'
   | 'atlas'
   | 'admin';
@@ -60,7 +59,6 @@ export interface AtlasModuleData {
   intro: string;
   categories: string[];
   entries: AtlasEntry[];
-  quiz: UnitCheckQuestion[];
   isCustom?: boolean;
 }
 
@@ -99,15 +97,6 @@ export interface River {
   examNote: string;
 }
 
-export interface UnitCheckQuestion {
-  id: string;
-  question: string;
-  options: string[];
-  correctIndex: number;
-  explanation: string;
-  examSource?: string;
-}
-
 export interface LearningUnit {
   id: string;
   order: string;
@@ -123,31 +112,6 @@ export interface LearningUnit {
     detail: string;
   }[];
   examSpotlight: string;
-  conceptChecks: UnitCheckQuestion[];
-}
-
-export interface QuizQuestion {
-  id: string;
-  packId: string;
-  topic: string;
-  difficulty: 'Temel' | 'Orta' | 'İleri';
-  question: string;
-  options: string[];
-  correctIndex: number;
-  explanation: string;
-  relatedRiverIds: string[];
-  examSource?: string;
-  relatedModuleId?: AtlasModuleId;
-}
-
-export interface ExamPack {
-  id: string;
-  title: string;
-  subtitle: string;
-  examAlignment: string;
-  durationMin: number;
-  questionCount: number;
-  category?: 'osym' | 'konu';
 }
 
 export interface GameSessionResult {
@@ -163,22 +127,11 @@ export interface GameSessionResult {
   bestStreak: number;
 }
 
-export interface QuizAttemptResult {
-  id: string;
-  dateIso: string;
-  packId: string;
-  packTitle: string;
-  correctCount: number;
-  totalCount: number;
-  scorePct: number;
-}
-
 export interface UserProgress {
   completedUnitIds: string[];
   masteredRiverIds: string[];
   missedRiverCounts: Record<string, number>;
   gameHistory: GameSessionResult[];
-  quizHistory: QuizAttemptResult[];
 }
 
 export type AtlasFeatureShape = 'point' | 'line' | 'zone' | 'country' | 'volcano';

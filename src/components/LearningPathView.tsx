@@ -42,7 +42,6 @@ export function LearningPathView({
 }: LearningPathViewProps) {
   const [activeUnitId, setActiveUnitId] = useState<string | null>(null);
   const [selectedMapRiverId, setSelectedMapRiverId] = useState<string | null>(null);
-  const [unitAnswers, setUnitAnswers] = useState<Record<string, number>>({});
   const [heroImgFailed, setHeroImgFailed] = useState(false);
 
   const activeUnit: LearningUnit | null = useMemo(
@@ -55,16 +54,9 @@ export function LearningPathView({
     return Math.max(...progress.gameHistory.map((g) => g.score));
   }, [progress.gameHistory]);
 
-  const avgQuizScore = useMemo(() => {
-    if (progress.quizHistory.length === 0) return null;
-    const sum = progress.quizHistory.reduce((acc, q) => acc + q.scorePct, 0);
-    return Math.round(sum / progress.quizHistory.length);
-  }, [progress.quizHistory]);
-
   const openUnit = (unit: LearningUnit) => {
     setActiveUnitId(unit.id);
     setSelectedMapRiverId(unit.highlightRiverIds[0] ?? null);
-    setUnitAnswers({});
   };
 
   // Active Interactive Lesson Studio View
@@ -75,25 +67,6 @@ export function LearningPathView({
     const inspectedRiver =
       (selectedMapRiverId && RIVERS_BY_ID[selectedMapRiverId]) || unitRivers[0];
     const isCompleted = progress.completedUnitIds.includes(activeUnit.id);
-
-    const allAnswered = activeUnit.conceptChecks.every(
-      (q) => unitAnswers[q.id] !== undefined
-    );
-    const allCorrect = activeUnit.conceptChecks.every(
-      (q) => unitAnswers[q.id] === q.correctIndex
-    );
-
-    const handleSelectOption = (questionId: string, optionIndex: number) => {
-      const nextAnswers = { ...unitAnswers, [questionId]: optionIndex };
-      setUnitAnswers(nextAnswers);
-
-      const solvedAll = activeUnit.conceptChecks.every(
-        (q) => nextAnswers[q.id] === q.correctIndex
-      );
-      if (solvedAll) {
-        onCompleteUnit(activeUnit.id, activeUnit.highlightRiverIds);
-      }
-    };
 
     const currentUnitIndex = LEARNING_UNITS.findIndex((u) => u.id === activeUnit.id);
     const nextUnit = LEARNING_UNITS[currentUnitIndex + 1] ?? null;
@@ -157,7 +130,7 @@ export function LearningPathView({
               selectedPinRiverId={inspectedRiver?.id ?? null}
               showFlowAnimation
               compact
-              instructionText="Ünitede incelenen akarsu çizgilerine veya numaralarına tıklayarak kaynak, döküldüğü yer ve sınav notlarını altta görün"
+              instructionText="Ünitede incelenen akarsu çizgilerine veya numaralarına tıklayarak kaynak, döküldüğü yer ve konu notlarını altta görün"
               onPinClick={(id) => setSelectedMapRiverId(id)}
             />
 
@@ -258,7 +231,7 @@ export function LearningPathView({
 
               <div className="mt-6 rounded-lg border border-sky-200 bg-sky-50/70 p-4 dark:border-sky-900/70 dark:bg-sky-950/40">
                 <p className="text-xs font-semibold text-sky-800 dark:text-sky-300">
-                  Sınavda Ne Çıkar? (YKS / KPSS Notu)
+                  Önemli Coğrafya Notu
                 </p>
                 <p className="mt-1 text-sm leading-relaxed text-slate-700 dark:text-slate-200">
                   {activeUnit.examSpotlight}
@@ -267,84 +240,52 @@ export function LearningPathView({
             </div>
           </div>
 
-          {/* Right Zone (5 cols): Interactive Concept Check */}
+          {/* Right Zone (5 cols): Unit Focus Rivers & Completion Card */}
           <aside className="space-y-6 lg:col-span-5">
             <div className="rounded-xl border border-slate-200 bg-white p-6 dark:border-slate-800 dark:bg-slate-900">
               <div className="flex items-center justify-between gap-2">
                 <h2 className="text-base font-bold text-slate-900 dark:text-slate-50">
-                  Ünite Kontrol Testi
+                  Ünitedeki Odak Akarsular
                 </h2>
                 <span className="font-mono text-xs text-slate-500 tabular-nums dark:text-slate-400">
-                  {Object.keys(unitAnswers).length}/{activeUnit.conceptChecks.length} yanıtlandı
+                  {unitRivers.length} akarsu
                 </span>
               </div>
               <p className="mt-1 text-sm text-slate-600 dark:text-slate-300">
-                Soruları doğru yanıtladığınızda bu ünite otomatik olarak tamamlandı işaretlenir.
+                Bir akarsuya tıklayarak harita üzerinde konumunu ve özet bilgilerini inceleyin.
               </p>
 
-              <div className="mt-5 space-y-6">
-                {activeUnit.conceptChecks.map((q, qIdx) => {
-                  const chosen = unitAnswers[q.id];
-                  const isCorrect = chosen === q.correctIndex;
+              <div className="mt-4 space-y-2">
+                {unitRivers.map((river) => {
+                  const selected = inspectedRiver?.id === river.id;
                   return (
-                    <div
-                      key={q.id}
-                      className="space-y-3 border-t border-slate-100 pt-5 first:border-t-0 first:pt-0 dark:border-slate-800"
+                    <button
+                      key={river.id}
+                      type="button"
+                      onClick={() => setSelectedMapRiverId(river.id)}
+                      className={`flex w-full items-center justify-between gap-3 rounded-lg border px-3.5 py-2.5 text-left text-sm transition-colors cursor-pointer ${
+                        selected
+                          ? 'border-sky-500 bg-sky-50 text-sky-950 dark:border-sky-500 dark:bg-sky-950/50 dark:text-sky-100'
+                          : 'border-slate-200 bg-white text-slate-700 hover:border-sky-300 hover:bg-slate-50 dark:border-slate-700 dark:bg-slate-950/40 dark:text-slate-200 dark:hover:border-sky-700'
+                      }`}
                     >
-                      <p className="text-sm font-semibold leading-snug text-slate-900 dark:text-slate-100">
-                        {qIdx + 1}. {q.question}
-                      </p>
-                      <div className="space-y-2">
-                        {q.options.map((opt, optIdx) => {
-                          const selected = chosen === optIdx;
-                          const showCorrect =
-                            chosen !== undefined && optIdx === q.correctIndex;
-                          const showWrong = selected && optIdx !== q.correctIndex;
-
-                          return (
-                            <button
-                              key={opt}
-                              type="button"
-                              onClick={() => handleSelectOption(q.id, optIdx)}
-                              className={`flex w-full items-start gap-2.5 rounded-lg border px-3.5 py-2.5 text-left text-sm transition-colors cursor-pointer ${
-                                showCorrect
-                                  ? 'border-emerald-500 bg-emerald-50 text-emerald-950 dark:border-emerald-600 dark:bg-emerald-950/50 dark:text-emerald-200'
-                                  : showWrong
-                                    ? 'border-rose-400 bg-rose-50 text-rose-950 dark:border-rose-700 dark:bg-rose-950/40 dark:text-rose-200'
-                                    : 'border-slate-200 bg-white text-slate-700 hover:border-sky-300 hover:bg-slate-50 dark:border-slate-700 dark:bg-slate-950/40 dark:text-slate-200 dark:hover:border-sky-700'
-                              }`}
-                            >
-                              <span className="font-mono text-xs font-semibold opacity-70 mt-0.5">
-                                {String.fromCharCode(65 + optIdx)})
-                              </span>
-                              <span>{opt}</span>
-                            </button>
-                          );
-                        })}
+                      <div className="min-w-0">
+                        <p className="font-semibold truncate">{river.name}</p>
+                        <p className="text-xs text-slate-500 dark:text-slate-400 truncate">
+                          {river.source} → {river.mouth}
+                        </p>
                       </div>
-
-                      {chosen !== undefined && (
-                        <div
-                          className={`rounded-lg border px-3.5 py-2.5 text-xs leading-relaxed ${
-                            isCorrect
-                              ? 'border-emerald-200 bg-emerald-50/70 text-emerald-900 dark:border-emerald-900 dark:bg-emerald-950/40 dark:text-emerald-200'
-                              : 'border-amber-200 bg-amber-50/80 text-amber-950 dark:border-amber-900 dark:bg-amber-950/40 dark:text-amber-200'
-                          }`}
-                        >
-                          <span className="font-semibold">
-                            {isCorrect ? 'Doğru: ' : 'İpucu: '}
-                          </span>
-                          {q.explanation}
-                        </div>
-                      )}
-                    </div>
+                      <span className="font-mono text-xs font-semibold text-slate-500 tabular-nums shrink-0 dark:text-slate-400">
+                        #{river.pinNumber}
+                      </span>
+                    </button>
                   );
                 })}
               </div>
 
               {/* Completion Banner & Next Step */}
               <div className="mt-6 border-t border-slate-200 pt-5 dark:border-slate-800">
-                {isCompleted || (allAnswered && allCorrect) ? (
+                {isCompleted ? (
                   <div className="space-y-3">
                     <div className="flex items-center gap-2 text-sm font-semibold text-emerald-700 dark:text-emerald-400">
                       <CheckCircle2 className="h-4 w-4 shrink-0" />
@@ -410,9 +351,9 @@ export function LearningPathView({
               Türkiye’nin akarsularını ve havzalarını harita üzerinde öğrenin
             </h1>
             <p className="mt-4 max-w-2xl text-base leading-relaxed text-slate-600 dark:text-slate-300">
-              Türkiye Akarsu Bulma Oyunu’nu 6 yapılandırılmış ders ünitesi, 40 akarsuyu
-              kapsayan etkileşimli hidrografya rehberi ve açıklamalı sınav merkeziyle
-              birleştiren eksiksiz coğrafya çalışma alanı.
+              Türkiye Akarsu Bulma Oyunu’nu 6 yapılandırılmış ders ünitesi ve 40 akarsuyu
+              kapsayan etkileşimli hidrografya rehberiyle birleştiren eksiksiz coğrafya
+              çalışma alanı.
             </p>
           </div>
 
@@ -467,10 +408,10 @@ export function LearningPathView({
         </div>
       </section>
 
-      {/* Full-Width 4-Column Live Progress Strip */}
+      {/* Full-Width 3-Column Live Progress Strip */}
       <section
         aria-label="Öğrenme özeti"
-        className="grid grid-cols-2 gap-4 lg:grid-cols-4"
+        className="grid grid-cols-1 gap-4 sm:grid-cols-3"
       >
         <div className="rounded-xl border border-slate-200 bg-white p-5 dark:border-slate-800 dark:bg-slate-900">
           <p className="text-xs font-medium text-slate-500 dark:text-slate-400">
@@ -496,14 +437,6 @@ export function LearningPathView({
             {bestGameScore} / 100
           </p>
         </div>
-        <div className="rounded-xl border border-slate-200 bg-white p-5 dark:border-slate-800 dark:bg-slate-900">
-          <p className="text-xs font-medium text-slate-500 dark:text-slate-400">
-            Sınav Ortalaması
-          </p>
-          <p className="mt-2 font-mono text-2xl font-bold text-emerald-700 tabular-nums dark:text-emerald-400">
-            {avgQuizScore !== null ? `%${avgQuizScore}` : '—'}
-          </p>
-        </div>
       </section>
 
       {/* 6 Structured Geography Curriculum Units */}
@@ -517,7 +450,7 @@ export function LearningPathView({
               Yapılandırılmış Coğrafya Müfredatı
             </h2>
             <p className="mt-1 text-sm text-slate-600 dark:text-slate-400">
-              Her ünite etkileşimli havza haritası, sınav notları ve kısa kontrol testi içerir.
+              Her ünite etkileşimli havza haritası ve yapılandırılmış konu özetleri içerir.
             </p>
           </div>
           <p className="text-xs font-medium text-slate-500 dark:text-slate-400">

@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
-import { Globe2, GraduationCap, Home, Mail, Map as MapIcon } from 'lucide-react';
+import { Globe2, Home, Mail, Map as MapIcon } from 'lucide-react';
 import type {
   AtlasModuleData,
   AtlasModuleId,
@@ -10,7 +10,6 @@ import type {
   GameMode,
   GameSessionResult,
   PlatformTab,
-  QuizAttemptResult,
   RiverGeometry,
   UserProgress,
 } from './types/geography';
@@ -66,7 +65,6 @@ import { AtlasModuleView } from './components/AtlasModuleView';
 import { LearningPathView } from './components/LearningPathView';
 import { GameArenaView } from './components/GameArenaView';
 import { RiverGuideView } from './components/RiverGuideView';
-import { ExamCenterView } from './components/ExamCenterView';
 import { ProgressView } from './components/ProgressView';
 import { PageTextEditorController } from './components/PageTextEditorController';
 import { AdminPinGate } from './components/AdminPinGate';
@@ -99,8 +97,10 @@ import {
   parseCustomAtlasEdits,
 } from './utils/atlasMapEngine';
 import {
+  isPreviewHostname,
   shouldApplyRemoteSiteState,
   type LiveSiteStateApiResponse,
+  type LiveSyncPublishResult,
 } from './utils/siteStateSync';
 
 const PUBLISHED_DEFAULTS_VERSION_STORAGE_KEY = 'co-published-defaults-version';
@@ -135,7 +135,6 @@ function resolveInitialTab(): PlatformTab {
     tab === 'ogrenme' ||
     tab === 'oyun' ||
     tab === 'rehber' ||
-    tab === 'sinav' ||
     tab === 'ilerleme' ||
     tab === 'atlas' ||
     tab === 'admin'
@@ -666,53 +665,95 @@ export default function App() {
     atlasEditsDirtyTick,
   ]);
 
-  const publishLiveSiteState = useCallback(async (): Promise<boolean> => {
-    if (!adminToken) return false;
-    const payload = buildCurrentLivePayload();
-    setLiveSyncStatus((prev) => ({ ...prev, syncing: true, error: null }));
-    try {
-      const res = await fetch('/api/site-state', {
-        method: 'PUT',
-        headers: {
-          'Content-Type': 'application/json',
-          Authorization: `Bearer ${adminToken}`,
-        },
-        body: JSON.stringify(payload),
-      });
-      const data = (await res.json().catch(() => ({}))) as {
-        ok?: boolean;
-        configured?: boolean;
-        updatedAtIso?: string;
-        errorCode?: string;
-        message?: string;
-      };
-      if (!res.ok) {
+  const publishLiveSiteState = useCallback(
+    async (
+      overridePayload?: ReturnType<typeof buildCurrentLivePayload>
+    ): Promise<LiveSyncPublishResult> => {
+      const isPreviewHost =
+        typeof window !== 'undefined' &&
+        isPreviewHostname(window.location.hostname);
+      if (!adminToken) {
+        return {
+          ok: false,
+          destination: 'local-only',
+          message:
+            'Tarayıcıya kaydedildi. Canlı siteye yazmak için Yönetici Panelinden giriş yapın.',
+        };
+      }
+      const payload = overridePayload ?? buildCurrentLivePayload();
+      const snapshotJson = JSON.stringify(payload);
+      setLiveSyncStatus((prev) => ({ ...prev, syncing: true, error: null }));
+      try {
+        const res = await fetch('/api/site-state', {
+          method: 'PUT',
+          headers: {
+            'Content-Type': 'application/json',
+            Authorization: `Bearer ${adminToken}`,
+          },
+          body: snapshotJson,
+        });
+        const data = (await res.json().catch(() => ({}))) as {
+          ok?: boolean;
+          configured?: boolean;
+          updatedAtIso?: string;
+          errorCode?: string;
+          message?: string;
+        };
+        if (!res.ok) {
+          skipAutoSyncSnapshotRef.current = null;
+          const errMessage =
+            data.message ?? 'Canlı veritabanına kaydedilirken bir hata oluştu.';
+          setLiveSyncStatus((prev) => ({
+            ...prev,
+            configured:
+              data.errorCode === 'kv_not_configured' ? false : prev.configured,
+            syncing: false,
+            error: errMessage,
+          }));
+          return {
+            ok: false,
+            destination: 'local-only',
+            message: `Tarayıcıya kaydedildi ancak canlı sunucuya gönderilemedi: ${errMessage}`,
+          };
+        }
+        skipAutoSyncSnapshotRef.current = snapshotJson;
+        setLiveSyncStatus({
+          configured: true,
+          syncing: false,
+          lastSyncedAtIso: data.updatedAtIso ?? new Date().toISOString(),
+          error: null,
+        });
+        if (isPreviewHost) {
+          return {
+            ok: true,
+            destination: 'preview',
+            message:
+              'Önizleme ortamına kaydedildi. Canlı harita.men sitesine yansıması için düzenlemeyi doğrudan harita.men Admin Panelinden yapın.',
+          };
+        }
+        return {
+          ok: true,
+          destination: 'live',
+          message:
+            'Canlı siteye kaydedildi! Tüm ziyaretçilere anında yansıyacaktır.',
+        };
+      } catch {
+        skipAutoSyncSnapshotRef.current = null;
         setLiveSyncStatus((prev) => ({
           ...prev,
-          configured:
-            data.errorCode === 'kv_not_configured' ? false : prev.configured,
           syncing: false,
-          error:
-            data.message ?? 'Canlı veritabanına kaydedilirken bir hata oluştu.',
+          error: 'Canlı sunucuya bağlanılamadı.',
         }));
-        return false;
+        return {
+          ok: false,
+          destination: 'local-only',
+          message:
+            'Tarayıcıya kaydedildi ancak canlı sunucuya bağlanılamadı. İnternet bağlantınızı kontrol edip tekrar deneyin.',
+        };
       }
-      setLiveSyncStatus({
-        configured: true,
-        syncing: false,
-        lastSyncedAtIso: data.updatedAtIso ?? new Date().toISOString(),
-        error: null,
-      });
-      return true;
-    } catch {
-      setLiveSyncStatus((prev) => ({
-        ...prev,
-        syncing: false,
-        error: 'Canlı sunucuya bağlanılamadı.',
-      }));
-      return false;
-    }
-  }, [adminToken, buildCurrentLivePayload]);
+    },
+    [adminToken, buildCurrentLivePayload]
+  );
 
   // Hydrate published live state from Cloudflare KV / backend on startup
   useEffect(() => {
@@ -796,7 +837,11 @@ export default function App() {
     skipAutoSyncSnapshotRef.current = currentSnapshot;
 
     const timer = window.setTimeout(() => {
-      void publishLiveSiteState();
+      void publishLiveSiteState().then((res) => {
+        if (!res.ok) {
+          skipAutoSyncSnapshotRef.current = null;
+        }
+      });
     }, 450);
     return () => window.clearTimeout(timer);
   }, [
@@ -865,7 +910,7 @@ export default function App() {
     }
   }, []);
 
-  const handleSaveGeometry = useCallback(() => {
+  const handleSaveGeometry = useCallback(async (): Promise<LiveSyncPublishResult> => {
     try {
       window.localStorage.setItem(
         CUSTOM_MAP_STORAGE_KEY,
@@ -875,7 +920,27 @@ export default function App() {
     } catch {
       // Ignore storage quota errors
     }
-  }, [customGeometry]);
+    const freshPayload = {
+      ...buildCurrentLivePayload(),
+      riverGeometry: customGeometry,
+    };
+    return publishLiveSiteState(freshPayload);
+  }, [customGeometry, buildCurrentLivePayload, publishLiveSiteState]);
+
+  const handleAtlasEditsPersisted = useCallback(async (): Promise<LiveSyncPublishResult> => {
+    setAtlasEditsDirtyTick((v) => v + 1);
+    const freshAtlasEdits =
+      typeof window !== 'undefined'
+        ? parseCustomAtlasEdits(
+            window.localStorage.getItem(ATLAS_PINS_STORAGE_KEY)
+          )
+        : {};
+    const freshPayload = {
+      ...buildCurrentLivePayload(),
+      atlasEdits: freshAtlasEdits,
+    };
+    return publishLiveSiteState(freshPayload);
+  }, [buildCurrentLivePayload, publishLiveSiteState]);
 
   const handleUpdateGeometry = useCallback(
     (riverId: string, next: RiverGeometry, recordHistory = true) => {
@@ -1092,13 +1157,6 @@ export default function App() {
     []
   );
 
-  const handleCompleteQuiz = useCallback((result: QuizAttemptResult) => {
-    setProgress((prev) => ({
-      ...prev,
-      quizHistory: [result, ...prev.quizHistory].slice(0, 30),
-    }));
-  }, []);
-
   const handlePracticeWeakRivers = useCallback((riverIds: string[]) => {
     setPracticeRiverIds(riverIds);
     setGameBasin('tumu');
@@ -1211,10 +1269,6 @@ export default function App() {
               modules={allModules}
               progress={progress}
               onOpenAtlasModule={handleOpenAtlasModule}
-              onNavigateTab={(tab) => {
-                setActiveTab(tab);
-                scrollAppToTop();
-              }}
             />
           )}
 
@@ -1253,16 +1307,12 @@ export default function App() {
                   scrollAppToTop();
                 }}
                 onSelectModule={handleOpenAtlasModule}
-                onOpenExamCenter={() => {
-                  setActiveTab('sinav');
-                  scrollAppToTop();
-                }}
                 onOpenAdminPanel={() => {
                   setActiveTab('admin');
                   scrollAppToTop();
                 }}
                 liveSyncRevision={liveAtlasSyncVersion}
-                onAtlasEditsPersisted={() => setAtlasEditsDirtyTick((v) => v + 1)}
+                onAtlasEditsPersisted={handleAtlasEditsPersisted}
               />
             );
           })()}
@@ -1337,18 +1387,6 @@ export default function App() {
             />
           )}
 
-          {activeTab === 'sinav' && (
-            <ExamCenterView
-              quizHistory={progress.quizHistory}
-              soundEnabled={soundEnabled}
-              onToggleSound={() => setSoundEnabled((s) => !s)}
-              onPerfectCelebration={triggerPerfectCelebration}
-              onCompleteQuiz={handleCompleteQuiz}
-              onInspectRiver={handleExploreRiver}
-              onOpenAtlasModule={handleOpenAtlasModule}
-            />
-          )}
-
           {activeTab === 'ilerleme' && (
             <ProgressView
               progress={progress}
@@ -1403,7 +1441,10 @@ export default function App() {
                   setAtlasEditsDirtyTick((v) => v + 1);
                 }}
                 liveSyncStatus={liveSyncStatus}
-                onPublishLiveSiteState={publishLiveSiteState}
+                onPublishLiveSiteState={async () => {
+                  const res = await publishLiveSiteState();
+                  return res.ok;
+                }}
                 onLogout={handleAdminLogout}
               />
             ))}
@@ -1469,16 +1510,6 @@ export default function App() {
               <button
                 type="button"
                 onClick={() => {
-                  setActiveTab('sinav');
-                  scrollAppToTop();
-                }}
-                className="hover:text-slate-900 dark:hover:text-slate-100 cursor-pointer"
-              >
-                Sınav Merkezi
-              </button>
-              <button
-                type="button"
-                onClick={() => {
                   setActiveTab('ilerleme');
                   scrollAppToTop();
                 }}
@@ -1508,7 +1539,7 @@ export default function App() {
             data-testid="mobile-bottom-nav"
             className="fixed inset-x-0 bottom-0 z-30 border-t border-slate-200/90 bg-white/95 pb-[env(safe-area-inset-bottom)] backdrop-blur-md md:hidden dark:border-slate-800 dark:bg-slate-950/95"
           >
-            <div className="grid grid-cols-4">
+            <div className="grid grid-cols-3">
               {(
                 [
                   {
@@ -1535,12 +1566,6 @@ export default function App() {
                       activeTab === 'dunya' ||
                       (activeTab === 'atlas' &&
                         allModulesById[activeAtlasModuleId]?.scope === 'dunya'),
-                  },
-                  {
-                    id: 'sinav' as PlatformTab,
-                    label: 'Sınavlar',
-                    icon: GraduationCap,
-                    active: activeTab === 'sinav',
                   },
                 ]
               ).map((item) => {

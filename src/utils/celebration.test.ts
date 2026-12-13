@@ -7,7 +7,6 @@ import {
 import {
   createConfettiParticles,
   isPerfectMatchingSuccess,
-  isPerfectQuizSuccess,
 } from './celebration';
 
 test('parseStoredSoundEnabled defaults to enabled and respects explicit mute flags', () => {
@@ -34,16 +33,12 @@ test('getSoundFrequencyPlan produces distinct multi-step Web Audio plans with st
   assert.equal(timeup.length, 2);
 });
 
-test('isPerfectMatchingSuccess and isPerfectQuizSuccess only trigger at 100% success', () => {
+test('isPerfectMatchingSuccess only triggers at 100% success', () => {
   assert.equal(isPerfectMatchingSuccess(12, 12, 100, 100), true);
   assert.equal(isPerfectMatchingSuccess(12, 12, 100, 96), true); // 100% accuracy, 1 hint used
   assert.equal(isPerfectMatchingSuccess(12, 12, 92, 95), false); // had wrong attempts
   assert.equal(isPerfectMatchingSuccess(11, 12, 100, 92), false); // incomplete round
   assert.equal(isPerfectMatchingSuccess(0, 0, 100, 0), false);
-
-  assert.equal(isPerfectQuizSuccess(10, 10, 100), true);
-  assert.equal(isPerfectQuizSuccess(9, 10, 90), false);
-  assert.equal(isPerfectQuizSuccess(0, 0, 0), false);
 });
 
 test('createConfettiParticles generates valid multi-origin particles within viewport', () => {

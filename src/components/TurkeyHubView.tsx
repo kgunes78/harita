@@ -2,24 +2,19 @@ import {
   ArrowRight,
   Compass,
   Flame,
-  GraduationCap,
   Layers,
   Mountain,
   Trees,
   Waves,
 } from 'lucide-react';
-import type { AtlasModuleData, AtlasModuleId, PlatformTab, UserProgress } from '../types/geography';
+import type { AtlasModuleData, AtlasModuleId, UserProgress } from '../types/geography';
 import { ATLAS_MODULES } from '../data/atlasModules';
-import {
-  getPastelButtonClass,
-  getPastelButtonToken,
-} from '../utils/pastelButtons';
+import { getPastelButtonToken } from '../utils/pastelButtons';
 
 interface TurkeyHubViewProps {
   modules?: AtlasModuleData[];
   progress?: UserProgress;
   onOpenAtlasModule: (moduleId: AtlasModuleId) => void;
-  onNavigateTab: (tab: PlatformTab) => void;
 }
 
 const TURKEY_MODULE_ICONS: Partial<Record<AtlasModuleId, typeof Waves>> = {
@@ -35,7 +30,6 @@ const TURKEY_MODULE_ICONS: Partial<Record<AtlasModuleId, typeof Waves>> = {
 export function TurkeyHubView({
   modules = ATLAS_MODULES,
   onOpenAtlasModule,
-  onNavigateTab,
 }: TurkeyHubViewProps) {
   const turkeyModules = modules.filter((m) => m.scope === 'turkiye');
 
@@ -55,19 +49,6 @@ export function TurkeyHubView({
               Türkiye’nin akarsuları, gölleri, dağları, volkanik dağları, ova ve platoları ile
               körfez-yarımadalarını etkileşimli dilsiz haritalar üzerinde renkli kollarla eşleştirerek öğrenin.
             </p>
-          </div>
-
-          <div className="flex flex-wrap items-center gap-3">
-            <button
-              type="button"
-              onClick={() => onNavigateTab('sinav')}
-              className={`inline-flex items-center gap-2 rounded-lg px-5 py-3 text-sm font-semibold transition-all whitespace-nowrap cursor-pointer ${getPastelButtonClass(
-                'lavender'
-              )}`}
-            >
-              <GraduationCap className="h-4 w-4" />
-              <span>TYT / AYT Sınav Merkezi</span>
-            </button>
           </div>
         </div>
       </section>

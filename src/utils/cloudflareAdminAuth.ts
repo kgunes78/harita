@@ -1,10 +1,16 @@
 export type CloudflareAdminPinSource = 'env' | 'claimed' | 'unconfigured';
 
+export interface CloudflareAdminKvNamespace {
+  get(key: string): Promise<string | null>;
+  put(key: string, value: string): Promise<void>;
+}
+
 export interface CloudflareAdminEnv {
   ADMIN_PIN?: string;
   ADMIN_SESSION_SECRET?: string;
   CF_PAGES_URL?: string;
   CF_PAGES_BRANCH?: string;
+  SITE_STATE?: CloudflareAdminKvNamespace;
 }
 
 interface StoredPbkdf2Hash {
@@ -24,6 +30,9 @@ export interface CloudflareAdminHandlerOptions {
   lockoutMs?: number;
   siteScope?: string;
 }
+
+export const ADMIN_AUTH_PIN_KV_KEY = '__admin_auth_pin_v1';
+export const ADMIN_AUTH_SECRET_KV_KEY = '__admin_auth_secret_v1';
 
 const PIN_PATTERN = /^\d{4,8}$/;
 const MAX_BODY_BYTES = 64 * 1024;
@@ -250,6 +259,59 @@ export function createCloudflareAdminHandler(
   const rateLimits = new Map<string, RateLimitEntry>();
   const revokedSessions = new Map<string, number>();
 
+  const parseStoredHash = (raw: string | null): StoredPbkdf2Hash | null => {
+    if (!raw) return null;
+    try {
+      const parsed = JSON.parse(raw) as {
+        saltHex?: unknown;
+        derivedHex?: unknown;
+      };
+      if (
+        typeof parsed.saltHex !== 'string' ||
+        typeof parsed.derivedHex !== 'string'
+      ) {
+        return null;
+      }
+      const salt = hexToBytes(parsed.saltHex);
+      const derived = hexToBytes(parsed.derivedHex);
+      if (!salt || salt.length !== 16 || !derived || derived.length !== 32) {
+        return null;
+      }
+      return { saltHex: parsed.saltHex, derivedHex: parsed.derivedHex };
+    } catch {
+      return null;
+    }
+  };
+
+  const readClaimedHash = async (
+    env: CloudflareAdminEnv
+  ): Promise<StoredPbkdf2Hash | null> => {
+    if (env.SITE_STATE) {
+      try {
+        const stored = parseStoredHash(
+          await env.SITE_STATE.get(ADMIN_AUTH_PIN_KV_KEY)
+        );
+        if (stored) {
+          claimedHash = stored;
+          return stored;
+        }
+      } catch {
+        // Fall back to in-memory hash if KV read temporarily fails
+      }
+    }
+    return claimedHash;
+  };
+
+  const writeClaimedHash = async (
+    env: CloudflareAdminEnv,
+    hash: StoredPbkdf2Hash
+  ): Promise<void> => {
+    claimedHash = hash;
+    if (env.SITE_STATE) {
+      await env.SITE_STATE.put(ADMIN_AUTH_PIN_KV_KEY, JSON.stringify(hash));
+    }
+  };
+
   const getEphemeralSecret = (): Uint8Array => {
     if (!ephemeralSecret) {
       const fresh = new Uint8Array(32);
@@ -257,6 +319,31 @@ export function createCloudflareAdminHandler(
       ephemeralSecret = fresh;
     }
     return ephemeralSecret;
+  };
+
+  const getPersistentSecret = async (
+    env: CloudflareAdminEnv
+  ): Promise<Uint8Array> => {
+    if (env.SITE_STATE) {
+      try {
+        const storedHex = await env.SITE_STATE.get(ADMIN_AUTH_SECRET_KV_KEY);
+        if (storedHex) {
+          const decoded = hexToBytes(storedHex.trim());
+          if (decoded && decoded.length === 32) {
+            ephemeralSecret = decoded;
+            return decoded;
+          }
+        }
+        const fresh = new Uint8Array(32);
+        crypto.getRandomValues(fresh);
+        await env.SITE_STATE.put(ADMIN_AUTH_SECRET_KV_KEY, bytesToHex(fresh));
+        ephemeralSecret = fresh;
+        return fresh;
+      } catch {
+        // Fall back to in-memory secret if KV temporarily fails
+      }
+    }
+    return getEphemeralSecret();
   };
 
   const pruneRevoked = () => {
@@ -273,9 +360,11 @@ export function createCloudflareAdminHandler(
     return raw && raw.length > 0 ? raw : undefined;
   };
 
-  const getActiveSource = (env: CloudflareAdminEnv): CloudflareAdminPinSource => {
+  const getActiveSource = async (
+    env: CloudflareAdminEnv
+  ): Promise<CloudflareAdminPinSource> => {
     if (getEnvPin(env)) return 'env';
-    if (claimedHash) return 'claimed';
+    if (await readClaimedHash(env)) return 'claimed';
     return 'unconfigured';
   };
 
@@ -297,7 +386,7 @@ export function createCloudflareAdminHandler(
         `${scope}:${envPin}`
       );
     }
-    return getEphemeralSecret();
+    return getPersistentSecret(env);
   };
 
   const getLockedOutSeconds = (clientKey: string): number => {
@@ -377,7 +466,7 @@ export function createCloudflareAdminHandler(
     const clientKey = getClientKey(req);
 
     if (action === 'status' && method === 'GET') {
-      const source = getActiveSource(env);
+      const source = await getActiveSource(env);
       return jsonResponse({
         configured: source !== 'unconfigured',
         source,
@@ -386,7 +475,7 @@ export function createCloudflareAdminHandler(
     }
 
     if (action === 'setup' && method === 'POST') {
-      const source = getActiveSource(env);
+      const source = await getActiveSource(env);
       if (source !== 'unconfigured') {
         return jsonResponse(
           {
@@ -410,7 +499,18 @@ export function createCloudflareAdminHandler(
           400
         );
       }
-      claimedHash = await hashPinWithPbkdf2(pin);
+      const nextHash = await hashPinWithPbkdf2(pin);
+      try {
+        await writeClaimedHash(env, nextHash);
+      } catch {
+        return jsonResponse(
+          {
+            errorCode: 'storage_failed',
+            message: 'Yönetici PIN kodu sunucuya kaydedilemedi. Lütfen tekrar deneyin.',
+          },
+          500
+        );
+      }
       const { token, expiresAt } = await issueSessionToken(env);
       return jsonResponse(
         {
@@ -423,7 +523,7 @@ export function createCloudflareAdminHandler(
     }
 
     if (action === 'login' && method === 'POST') {
-      const source = getActiveSource(env);
+      const source = await getActiveSource(env);
       if (source === 'unconfigured') {
         return jsonResponse(
           {
@@ -462,10 +562,11 @@ export function createCloudflareAdminHandler(
       }
 
       const envPin = getEnvPin(env);
+      const activeClaimedHash = envPin ? null : await readClaimedHash(env);
       const matches = envPin
         ? await timingSafeStringEqual(pin.trim(), envPin)
-        : claimedHash
-          ? await verifyPbkdf2Pin(pin.trim(), claimedHash)
+        : activeClaimedHash
+          ? await verifyPbkdf2Pin(pin.trim(), activeClaimedHash)
           : false;
 
       if (!matches) {
@@ -515,7 +616,7 @@ export function createCloudflareAdminHandler(
     }
 
     if (action === 'verify' && method === 'GET') {
-      const source = getActiveSource(env);
+      const source = await getActiveSource(env);
       const session = await verifySessionToken(extractBearerToken(req), env);
       if (!session || source === 'unconfigured') {
         return jsonResponse({ authenticated: false, source }, 401);
@@ -538,12 +639,12 @@ export function createCloudflareAdminHandler(
           401
         );
       }
-      if (getActiveSource(env) === 'env') {
+      if ((await getActiveSource(env)) === 'env') {
         return jsonResponse(
           {
             errorCode: 'managed_by_env',
             message:
-              'PIN kodu sunucu ortam değişkeni (ADMIN_PIN) üzerinden yönetiliyor. Değiştirmek için Cloudflare Pages ortam değişkenlerini güncelleyin.',
+              'PIN kodu sunucu ortam değişkeni (ADMIN_PIN) üzerinden yönetiliyor. Değiştirmek için Cloudflare ortam değişkenlerini güncelleyin.',
           },
           409
         );
@@ -562,10 +663,11 @@ export function createCloudflareAdminHandler(
           400
         );
       }
+      const activeClaimedHash = await readClaimedHash(env);
       if (
         typeof currentPin !== 'string' ||
-        !claimedHash ||
-        !(await verifyPbkdf2Pin(currentPin.trim(), claimedHash))
+        !activeClaimedHash ||
+        !(await verifyPbkdf2Pin(currentPin.trim(), activeClaimedHash))
       ) {
         return jsonResponse(
           {
@@ -575,7 +677,18 @@ export function createCloudflareAdminHandler(
           401
         );
       }
-      claimedHash = await hashPinWithPbkdf2(newPin);
+      const nextHash = await hashPinWithPbkdf2(newPin);
+      try {
+        await writeClaimedHash(env, nextHash);
+      } catch {
+        return jsonResponse(
+          {
+            errorCode: 'storage_failed',
+            message: 'Yeni PIN kodu kaydedilemedi. Lütfen tekrar deneyin.',
+          },
+          500
+        );
+      }
       return jsonResponse({
         ok: true,
         message: 'Yönetici PIN kodu başarıyla güncellendi.',
@@ -597,7 +710,7 @@ export function createCloudflareAdminHandler(
     req: Request,
     env: CloudflareAdminEnv = {}
   ): Promise<boolean> => {
-    const source = getActiveSource(env);
+    const source = await getActiveSource(env);
     if (source === 'unconfigured') return false;
     const session = await verifySessionToken(extractBearerToken(req), env);
     return session !== null;

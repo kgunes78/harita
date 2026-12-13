@@ -162,65 +162,79 @@ test('distributeChoicesAroundMap sends matched items to the end and spills overf
   assert.ok(bottomPath.startsWith('M 300.0 620.0 C 300.0 '));
 });
 
-test('computeMaxPerSideForMapHeight keeps all items on sides when they fit and spills only excess', async () => {
+test('computeMaxPerSideForMapHeight keeps all standard modules on sides and shrinks only on very short heights', async () => {
   const { computeMaxPerSideForMapHeight, distributeChoicesAroundMap } = await import('./calloutPalette');
   const empty = new Set<string>();
 
-  // 22 lakes on a 610px tall map -> all 22 fit on Left (11) & Right (11) with zero top/bottom overflow
+  // 22 lakes on a 520px tall map -> all 22 fit on Left (11) & Right (11) with zero top/bottom overflow
   const lakes22 = Array.from({ length: 22 }, (_, i) => ({
     id: `lake-${i + 1}`,
     name: i % 3 === 0 ? `Uzun Göller Bölgesi ${i + 1}` : `Göl ${i + 1}`,
   }));
-  const capLakes = computeMaxPerSideForMapHeight(610, lakes22, empty, (x) => x.id, (x) => x.name);
+  const capLakes = computeMaxPerSideForMapHeight(520, lakes22, empty, (x) => x.id, (x) => x.name);
   const distLakes = distributeChoicesAroundMap(lakes22, empty, (x) => x.id, capLakes);
   assert.equal(distLakes.top.length, 0);
   assert.equal(distLakes.bottom.length, 0);
   assert.equal(distLakes.left.length, 11);
   assert.equal(distLakes.right.length, 11);
 
-  // 40 rivers on a 580px tall map -> fills Left & Right up to map height, spills only remainder
+  // 40 rivers on a 510px desktop map (1280px laptop) -> all 40 fit on Left (20) & Right (20) with zero top/bottom spill
   const rivers40 = Array.from({ length: 40 }, (_, i) => ({
     id: `river-${i + 1}`,
     name: `Akarsu ${i + 1}`,
   }));
-  const capRivers = computeMaxPerSideForMapHeight(580, rivers40, empty, (x) => x.id, (x) => x.name);
-  assert.ok(capRivers >= 15 && capRivers < 20, `expected 15..19 per side, got ${capRivers}`);
-  const distRivers = distributeChoicesAroundMap(rivers40, empty, (x) => x.id, capRivers);
-  assert.equal(distRivers.left.length, capRivers);
-  assert.equal(distRivers.right.length, capRivers);
-  assert.equal(distRivers.top.length + distRivers.bottom.length, 40 - capRivers * 2);
+  const capRiversLaptop = computeMaxPerSideForMapHeight(510, rivers40, empty, (x) => x.id, (x) => x.name);
+  assert.equal(capRiversLaptop, 20);
+  const distRiversLaptop = distributeChoicesAroundMap(rivers40, empty, (x) => x.id, capRiversLaptop);
+  assert.equal(distRiversLaptop.top.length, 0);
+  assert.equal(distRiversLaptop.bottom.length, 0);
+  assert.equal(distRiversLaptop.left.length, 20);
+  assert.equal(distRiversLaptop.right.length, 20);
 
-  // 40 rivers on a 640px desktop map -> all 40 fit cleanly on Left (20) & Right (20) with zero top/bottom spill
-  const capRiversDesktop = computeMaxPerSideForMapHeight(640, rivers40, empty, (x) => x.id, (x) => x.name);
-  assert.equal(capRiversDesktop, 20);
-  const distRiversDesktop = distributeChoicesAroundMap(rivers40, empty, (x) => x.id, capRiversDesktop);
-  assert.equal(distRiversDesktop.top.length, 0);
-  assert.equal(distRiversDesktop.bottom.length, 0);
-  assert.equal(distRiversDesktop.left.length, 20);
-  assert.equal(distRiversDesktop.right.length, 20);
-
-  // Short map (360px) shrinks side capacity so side rails never exceed map height
-  const capShort = computeMaxPerSideForMapHeight(360, lakes22, empty, (x) => x.id, (x) => x.name);
-  assert.ok(capShort < 11, `expected fewer than 11 per side on 360px map, got ${capShort}`);
+  // Very short map (300px) caps side capacity so side rails stay inside height
+  const capShort = computeMaxPerSideForMapHeight(300, rivers40, empty, (x) => x.id, (x) => x.name);
+  assert.ok(capShort < 20, `expected fewer than 20 per side on 300px map, got ${capShort}`);
 });
 
-test('computeBalancedSideRailMetrics fills full vertical height cleanly across sparse and dense modules', async () => {
-  const { computeBalancedSideRailMetrics } = await import('./calloutPalette');
+test('splitBalancedSideRails and computeBalancedSideRailMetrics keep all chips strictly inside map height', async () => {
+  const { splitBalancedSideRails, computeBalancedSideRailMetrics } = await import('./calloutPalette');
 
-  const sparse = computeBalancedSideRailMetrics(6, 560);
-  assert.equal(sparse.dense, false);
-  assert.equal(sparse.gapPx, 6);
-  assert.ok(sparse.maxChipHeightPx >= 80 && sparse.maxChipHeightPx <= 92);
+  // 32 mountains with 2 matched -> 16 left, 16 right, matched pushed to end of right
+  const mountains32 = Array.from({ length: 32 }, (_, i) => ({ id: `m-${i + 1}` }));
+  const matched = new Set(['m-1', 'm-2']);
+  const split = splitBalancedSideRails(mountains32, matched, (x) => x.id);
+  assert.equal(split.left.length, 16);
+  assert.equal(split.right.length, 16);
+  assert.deepEqual(
+    split.right.slice(-2).map((x) => x.id),
+    ['m-1', 'm-2']
+  );
 
-  const medium = computeBalancedSideRailMetrics(15, 640);
-  assert.equal(medium.dense, false);
-  assert.equal(medium.gapPx, 4);
-  assert.ok(medium.maxChipHeightPx >= 36 && medium.maxChipHeightPx <= 72);
+  // Verify strict height fit: count * maxChipHeightPx + (count - 1) * gapPx + 36 <= mapHeightPx
+  const scenarios = [
+    { count: 6, mapH: 560, expectSingleLine: false, expectScroll: false },
+    { count: 16, mapH: 515, expectSingleLine: true, expectScroll: false },
+    { count: 20, mapH: 515, expectSingleLine: true, expectScroll: false },
+    { count: 20, mapH: 640, expectSingleLine: true, expectScroll: false },
+    { count: 13, mapH: 540, expectSingleLine: true, expectScroll: false },
+  ];
 
-  const dense = computeBalancedSideRailMetrics(20, 600);
-  assert.equal(dense.dense, true);
-  assert.equal(dense.gapPx, 3);
-  assert.ok(dense.maxChipHeightPx >= 26);
+  for (const s of scenarios) {
+    const m = computeBalancedSideRailMetrics(s.count, s.mapH);
+    assert.equal(m.singleLine, s.expectSingleLine, `singleLine mismatch for ${s.count} @ ${s.mapH}px`);
+    assert.equal(m.needsScroll, s.expectScroll, `needsScroll mismatch for ${s.count} @ ${s.mapH}px`);
+    const totalOccupied = 36 + s.count * m.maxChipHeightPx + (s.count - 1) * m.gapPx;
+    assert.ok(
+      totalOccupied <= s.mapH,
+      `Rail (${totalOccupied}px) must not exceed map height (${s.mapH}px) for ${s.count} items`
+    );
+  }
+
+  // Huge custom map (32 items per side on 500px map) activates internal rail scroll so it never protrudes below map
+  const huge = computeBalancedSideRailMetrics(32, 500);
+  assert.equal(huge.needsScroll, true);
+  assert.equal(huge.singleLine, true);
 });
+
 
 

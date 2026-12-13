@@ -105,7 +105,7 @@ export function ProgressView({
       </div>
 
       {/* Overview Row */}
-      <section className="grid grid-cols-2 gap-4 lg:grid-cols-4">
+      <section className="grid grid-cols-1 gap-4 sm:grid-cols-3">
         <div className="rounded-xl border border-slate-200 bg-white p-5 dark:border-slate-800 dark:bg-slate-900">
           <p className="text-xs text-slate-500 dark:text-slate-400">Müfredat İlerlemesi</p>
           <p className="mt-2 font-mono text-2xl font-bold text-slate-900 tabular-nums dark:text-slate-50">
@@ -122,12 +122,6 @@ export function ProgressView({
           <p className="text-xs text-slate-500 dark:text-slate-400">Tamamlanan Oyun</p>
           <p className="mt-2 font-mono text-2xl font-bold text-slate-900 tabular-nums dark:text-slate-50">
             {progress.gameHistory.length}
-          </p>
-        </div>
-        <div className="rounded-xl border border-slate-200 bg-white p-5 dark:border-slate-800 dark:bg-slate-900">
-          <p className="text-xs text-slate-500 dark:text-slate-400">Tamamlanan Sınav</p>
-          <p className="mt-2 font-mono text-2xl font-bold text-emerald-700 tabular-nums dark:text-emerald-400">
-            {progress.quizHistory.length}
           </p>
         </div>
       </section>

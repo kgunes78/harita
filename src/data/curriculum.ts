@@ -30,29 +30,6 @@ export const LEARNING_UNITS: LearningUnit[] = [
     ],
     examSpotlight:
       'YKS-TYT ve KPSS’de en sık sorulan ilişki: "Denge profiline ulaşmamış olmak" = yüksek eğim + hızlı akış + yüksek hidroelektrik potansiyel + ulaşıma elverişsizlik.',
-    conceptChecks: [
-      {
-        id: 'u1-q1',
-        question: 'Türkiye akarsularının genelinde ulaşım yapılamamasının temel nedeni aşağıdakilerden hangisidir?',
-        options: [
-          'Denge profiline ulaşmamış olmaları ve rejimlerinin düzensiz olması',
-          'Kış aylarında tamamen donmaları',
-          'Tüm akarsuların kapalı havzalarda yer alması',
-          'Akarsu sularının aşırı tuzlu olması',
-        ],
-        correctIndex: 0,
-        explanation:
-          'Yatak eğiminin fazla (denge profilinden uzak) olması ve mevsimlik su seviyesi dalgalanmaları ulaşıma engel olur. Bartın Çayı’nın ağız kesimi tek istisnadır.',
-      },
-      {
-        id: 'u1-q2',
-        question: 'Ağız kısmında küçük tonajlı gemilerle ulaşım yapılabilen tek akarsuyumuz hangisidir?',
-        options: ['Kızılırmak', 'Bartın Çayı', 'Büyük Menderes', 'Çoruh'],
-        correctIndex: 1,
-        explanation:
-          'Bartın Çayı’nın Karadeniz’e döküldüğü son bölümde eğim çok azalır ve derinlik ulaşım için elverişli hale gelir.',
-      },
-    ],
   },
   {
     id: 'unit-karadeniz-havzasi',
@@ -84,29 +61,6 @@ export const LEARNING_UNITS: LearningUnit[] = [
     ],
     examSpotlight:
       'Orta Karadeniz’de dağların yükseltisinin azalması ve kıyı gerisinde kalması sayesinde Bafra ve Çarşamba deltaları gelişmiştir; Doğu Karadeniz’de ise kıta sahanlığı dar olduğu için büyük delta oluşmaz.',
-    conceptChecks: [
-      {
-        id: 'u2-q1',
-        question: 'Sınırlarımız içinde doğup yine sınırlarımız içinde denize dökülen en uzun akarsuyumuz ve oluşturduğu delta hangisidir?',
-        options: [
-          'Yeşilırmak — Çarşamba Deltası',
-          'Kızılırmak — Bafra Deltası',
-          'Fırat — Çukurova Deltası',
-          'Sakarya — Karasu Deltası',
-        ],
-        correctIndex: 1,
-        explanation:
-          'Kızılırmak 1.355 km uzunluğuyla tamamen Türkiye sınırları içinde akan en uzun nehirdir ve Samsun’da Bafra Deltası’nı oluşturur.',
-      },
-      {
-        id: 'u2-q2',
-        question: 'Yusufeli ve Deriner gibi çok yüksek gövdeli barajlar hangi akarsu üzerinde yer alır?',
-        options: ['Filyos', 'Harşit', 'Çoruh', 'Porsuk'],
-        correctIndex: 2,
-        explanation:
-          'Çoruh Nehri dar ve derin V profilli vadilerde çok hızlı aktığı için hidroelektrik enerjisi üretiminde dev barajlara ev sahipliği yapar.',
-      },
-    ],
   },
   {
     id: 'unit-ege-marmara',
@@ -138,29 +92,6 @@ export const LEARNING_UNITS: LearningUnit[] = [
     ],
     examSpotlight:
       'Menderes çizen bir akarsuda: yatak eğimi azalmıştır, boyu uzamıştır, akış hızı düşmüştür ve hem aşındırma (çarpan kıyı) hem biriktirme (yığınak kıyı) bir arada görülür.',
-    conceptChecks: [
-      {
-        id: 'u3-q1',
-        question: 'Kuzeyden güneye doğru Ege Bölgesi’nin dört büyük graben akarsuyu hangi seçenekte doğru sıralanmıştır?',
-        options: [
-          'Gediz — Bakırçay — Büyük Menderes — Küçük Menderes',
-          'Bakırçay — Gediz — Küçük Menderes — Büyük Menderes',
-          'Büyük Menderes — Küçük Menderes — Gediz — Bakırçay',
-          'Meriç — Gediz — Bakırçay — Susurluk',
-        ],
-        correctIndex: 1,
-        explanation:
-          'Kuzeyden güneye doğru doğru sıralama Bakırçay, Gediz, Küçük Menderes ve Büyük Menderes şeklindedir.',
-      },
-      {
-        id: 'u3-q2',
-        question: 'Trakya iç kesimini sulayan Ergene Nehri hangi deniz havzasına dahildir?',
-        options: ['Karadeniz Havzası', 'Marmara Havzası', 'Ege Denizi Havzası', 'Kapalı Havza'],
-        correctIndex: 2,
-        explanation:
-          'Ergene, Marmara Bölgesi’nde akmasına rağmen Meriç Nehri’ne katılarak Ege Denizi’ne döküldüğü için Ege Havzası’ndadır.',
-      },
-    ],
   },
   {
     id: 'unit-akdeniz-havzasi',
@@ -191,29 +122,6 @@ export const LEARNING_UNITS: LearningUnit[] = [
     ],
     examSpotlight:
       'Antalya Körfezi çevresindeki akarsular (Aksu, Manavgat) neden büyük delta oluşturamaz? Çünkü karstik arazide su kayaçları kimyasal olarak eritir, mekanik alüvyon taşınımı azdır ve kıyı derindir.',
-    conceptChecks: [
-      {
-        id: 'u4-q1',
-        question: 'Türkiye’nin en büyük delta ovası olan Çukurova’yı oluşturan iki akarsu hangileridir?',
-        options: [
-          'Göksu ve Aksu',
-          'Seyhan ve Ceyhan',
-          'Dalaman ve Asi',
-          'Kızılırmak ve Yeşilırmak',
-        ],
-        correctIndex: 1,
-        explanation:
-          'Seyhan ve Ceyhan nehirlerinin taşıdığı verimli alüvyonlar Adana’da Çukurova Deltası’nı oluşturmuştur.',
-      },
-      {
-        id: 'u4-q2',
-        question: 'Lübnan’dan doğup Suriye üzerinden Hatay’a girerek Akdeniz’e dökülen akarsu hangisidir?',
-        options: ['Göksu', 'Ceyhan', 'Asi', 'Dalaman'],
-        correctIndex: 2,
-        explanation:
-          'Asi Nehri güneyden kuzeye akarak Hatay’dan Türkiye’ye girer ve Samandağ’dan Akdeniz’e dökülür.',
-      },
-    ],
   },
   {
     id: 'unit-basra-hazar',
@@ -245,34 +153,6 @@ export const LEARNING_UNITS: LearningUnit[] = [
     ],
     examSpotlight:
       'Türkiye’den doğup yurt dışında denize/göle dökülen 5 büyük sınır aşan akarsu: Fırat, Dicle (Basra), Çoruh (Karadeniz/Gürcistan), Aras ve Kura (Hazar).',
-    conceptChecks: [
-      {
-        id: 'u5-q1',
-        question: 'Keban yakınlarında birleşerek Fırat Nehri’ni oluşturan iki ana kol hangileridir?',
-        options: [
-          'Aras ve Kura',
-          'Karasu ve Murat',
-          'Dicle ve Uluçay',
-          'Seyhan ve Ceyhan',
-        ],
-        correctIndex: 1,
-        explanation:
-          'Kuzeyden gelen Karasu ile doğudan gelen Murat nehirleri Keban Baraj Gölü’nde birleşerek Fırat’ı meydana getirir.',
-      },
-      {
-        id: 'u5-q2',
-        question: 'Aşağıdaki akarsu çiftlerinden hangisi Hazar Kapalı Havzası’na dökülür?',
-        options: [
-          'Fırat ve Dicle',
-          'Çoruh ve Harşit',
-          'Aras ve Kura',
-          'Meriç ve Asi',
-        ],
-        correctIndex: 2,
-        explanation:
-          'Aras ve Kura nehirleri Kafkasya üzerinden açık denizle bağlantısı bulunmayan Hazar Denizi’ne ulaşır.',
-      },
-    ],
   },
   {
     id: 'unit-deltalar-barajlar',
@@ -303,28 +183,5 @@ export const LEARNING_UNITS: LearningUnit[] = [
     ],
     examSpotlight:
       'Kıyı derinliği ve güçlü gel-git delta oluşumunu engeller. Türkiye iç denizlere (Akdeniz, Karadeniz) kıyısı olduğu için gel-git genliği düşüktür; bu da delta oluşumunu kolaylaştırır.',
-    conceptChecks: [
-      {
-        id: 'u6-q1',
-        question: 'Hirfanlı ve Altınkaya barajları aşağıdaki akarsulardan hangisi üzerinde inşa edilmiştir?',
-        options: ['Sakarya', 'Kızılırmak', 'Yeşilırmak', 'Fırat'],
-        correctIndex: 1,
-        explanation:
-          'Hirfanlı, Kesikköprü, Kapulukaya, Altınkaya ve Derbent barajları Kızılırmak üzerinde yer alır.',
-      },
-      {
-        id: 'u6-q2',
-        question: 'Aşağıdakilerden hangisi bir kıyıda delta ovası oluşmasını ZORLAŞTIRAN bir etmendir?',
-        options: [
-          'Kıta sahanlığının geniş olması',
-          'Gel-git genliğinin az olması',
-          'Akarsuyun bol alüvyon taşıması',
-          'Kıyıda güçlü akıntıların ve derin deniz çukurlarının bulunması',
-        ],
-        correctIndex: 3,
-        explanation:
-          'Güçlü kıyı akıntıları ve derin kıyı yapısı taşınan alüvyonların birikmesini engelleyerek delta oluşumunu zorlaştırır.',
-      },
-    ],
   },
 ];

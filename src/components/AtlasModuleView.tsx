@@ -7,7 +7,6 @@ import {
   Clock,
   Compass,
   GitBranch,
-  GraduationCap,
   GripVertical,
   Lightbulb,
   MapPin,
@@ -29,7 +28,6 @@ import {
   Volume2,
   VolumeX,
   X,
-  XCircle,
 } from 'lucide-react';
 import type {
   AtlasEntry,
@@ -42,7 +40,6 @@ import type {
 } from '../types/geography';
 import { ATLAS_MODULES } from '../data/atlasModules';
 import { ATLAS_MAP_CONFIGS } from '../data/atlasMapFeatures';
-import { getOsymQuestionsForModule } from '../data/osymQuestions';
 import { MAP_IMAGE_HEIGHT, MAP_IMAGE_WIDTH } from '../data/riverMapGeometry';
 import {
   ATLAS_PINS_STORAGE_KEY,
@@ -59,9 +56,8 @@ import {
   buildCalloutColorMap,
   buildStrokeColorMap,
   computeBalancedSideRailMetrics,
-  computeMaxPerSideForMapHeight,
-  distributeChoicesAroundMap,
   getCalloutColor,
+  splitBalancedSideRails,
 } from '../utils/calloutPalette';
 import {
   DEFAULT_MAP_TIMER_SECONDS,
@@ -76,10 +72,7 @@ import {
   type PastelTone,
 } from '../utils/pastelButtons';
 import { playTone } from '../utils/sound';
-import {
-  isPerfectMatchingSuccess,
-  isPerfectQuizSuccess,
-} from '../utils/celebration';
+import { isPerfectMatchingSuccess } from '../utils/celebration';
 import {
   EMPTY_ATLAS_MODULE_CATALOG_OVERRIDE,
   buildEffectiveAtlasData,
@@ -122,10 +115,13 @@ interface AtlasModuleViewProps {
   onPerfectCelebration?: () => void;
   onBackHome: () => void;
   onSelectModule: (moduleId: AtlasModuleId) => void;
-  onOpenExamCenter?: () => void;
   onOpenAdminPanel?: () => void;
   liveSyncRevision?: number;
-  onAtlasEditsPersisted?: () => void;
+  onAtlasEditsPersisted?: () => Promise<{
+    ok: boolean;
+    destination: 'live' | 'preview' | 'local-only';
+    message: string;
+  }> | void;
 }
 
 const MODE_LABELS: { id: GameMode; label: string; icon: typeof Compass }[] = [
@@ -151,7 +147,6 @@ export function AtlasModuleView({
   onPerfectCelebration,
   onBackHome,
   onSelectModule,
-  onOpenExamCenter,
   onOpenAdminPanel,
   liveSyncRevision = 0,
   onAtlasEditsPersisted,
@@ -184,7 +179,6 @@ export function AtlasModuleView({
   const [selectedCategory, setSelectedCategory] = useState<string>('Tümü');
   const [searchQuery, setSearchQuery] = useState('');
   const [learnedIds, setLearnedIds] = useState<Record<string, boolean>>({});
-  const [quizAnswers, setQuizAnswers] = useState<Record<string, number>>({});
 
   useEffect(() => {
     if (initialMode === 'duzenle' && isAdminAuthenticated) {
@@ -359,46 +353,22 @@ export function AtlasModuleView({
     if (!el) return;
     const syncHeight = (rawHeight: number) => {
       if (rawHeight <= 120) return;
-      const quantized = Math.round(rawHeight / 8) * 8;
-      setMeasuredMapHeight((prev) => (prev === quantized ? prev : quantized));
+      const exactHeight = Math.floor(rawHeight);
+      setMeasuredMapHeight((prev) => (prev === exactHeight ? prev : exactHeight));
     };
     syncHeight(el.getBoundingClientRect().height);
     if (typeof ResizeObserver === 'undefined') return;
-    const observer = new ResizeObserver((entries) => {
-      const entry = entries[0];
-      if (!entry) return;
-      syncHeight(entry.contentRect.height);
+    const observer = new ResizeObserver(() => {
+      syncHeight(el.getBoundingClientRect().height);
     });
     observer.observe(el);
     return () => observer.disconnect();
-  }, [module.id, mode]);
+  }, [module.id, mode, isMobileLandscape]);
 
-  const maxPerSide = useMemo(
+  const { left: leftEntries, right: rightEntries } = useMemo(
     () =>
-      computeMaxPerSideForMapHeight(
-        measuredMapHeight,
-        sortedMapEntries,
-        matchedIds,
-        (e) => e.id,
-        (e) => e.name
-      ),
-    [measuredMapHeight, sortedMapEntries, matchedIds]
-  );
-
-  const {
-    left: leftEntries,
-    right: rightEntries,
-    top: topEntries,
-    bottom: bottomEntries,
-  } = useMemo(
-    () =>
-      distributeChoicesAroundMap(
-        sortedMapEntries,
-        matchedIds,
-        (e) => e.id,
-        maxPerSide
-      ),
-    [sortedMapEntries, matchedIds, maxPerSide]
+      splitBalancedSideRails(sortedMapEntries, matchedIds, (e) => e.id),
+    [sortedMapEntries, matchedIds]
   );
 
   const leftRailMetrics = useMemo(
@@ -724,7 +694,7 @@ export function AtlasModuleView({
     });
   };
 
-  const handleSavePinEdits = () => {
+  const handleSavePinEdits = async () => {
     try {
       const store = parseCustomAtlasEdits(
         window.localStorage.getItem(ATLAS_PINS_STORAGE_KEY)
@@ -736,8 +706,13 @@ export function AtlasModuleView({
       }
       window.localStorage.setItem(ATLAS_PINS_STORAGE_KEY, JSON.stringify(store));
       setSavedEdits(draftEdits);
-      onAtlasEditsPersisted?.();
-      setSaveToast('Harita düzenlemesi kaydedildi! Tüm oyun modlarında ve sayfa yenilendiğinde korunacaktır.');
+      setSaveToast('Kaydediliyor...');
+      const syncResult = await onAtlasEditsPersisted?.();
+      if (syncResult && typeof syncResult === 'object' && 'message' in syncResult) {
+        setSaveToast(syncResult.message);
+      } else {
+        setSaveToast('Harita düzenlemesi tarayıcıya kaydedildi.');
+      }
     } catch {
       setSaveToast('Kaydetme sırasında tarayıcı depolama hatası oluştu.');
     }
@@ -759,21 +734,6 @@ export function AtlasModuleView({
   };
 
   const learnedCount = effectiveEntries.filter((e) => learnedIds[e.id]).length;
-  const combinedQuiz = useMemo(() => {
-    const osymForModule = getOsymQuestionsForModule(module.id).map((q) => ({
-      id: q.id,
-      question: q.question,
-      options: q.options,
-      correctIndex: q.correctIndex,
-      explanation: q.explanation,
-      examSource: q.examSource,
-    }));
-    return [...osymForModule, ...module.quiz];
-  }, [module.id, module.quiz]);
-
-  const quizCorrectCount = combinedQuiz.filter(
-    (q) => quizAnswers[q.id] === q.correctIndex
-  ).length;
   const activeMatchedCount = useMemo(
     () => filteredEntries.filter((e) => matchedIds.has(e.id)).length,
     [filteredEntries, matchedIds]
@@ -1211,71 +1171,48 @@ export function AtlasModuleView({
             pinNumberById={featurePinByEntryId}
             hoveredItemId={hoveredEntryId}
             selectedItemId={selectedListEntryId}
-            layoutVersion={`${module.id}-${selectedCategory}-${searchQuery}-${matchedIds.size}-${mapZoomVersion}-${isMobileLandscape}-${maxPerSide}`}
+            layoutVersion={`${module.id}-${selectedCategory}-${searchQuery}-${matchedIds.size}-${mapZoomVersion}-${isMobileLandscape}-${measuredMapHeight}`}
             mobileOverlayItems={useMapOverlayChips ? mobileOverlayItems : undefined}
             onArmDrop={(itemId, targetId) => handleFeatureDrop(targetId, itemId)}
             onChipClick={handleListEntryClick}
             onMatchedLabelHover={setHoveredEntryId}
           >
             {({ startArmDrag, draggingItemId, dragHoveredTargetId }) => (
-              <div className="space-y-2.5">
-                {/* Top Overflow Pin Strip (Desktop only — mobile uses unified tray right below the map) */}
-                {mode === 'eslestirme' && !useMapOverlayChips && topEntries.length > 0 && (
-                  <div
-                    aria-label="Üst harita seçenekleri"
-                    data-testid="top-overflow-chips"
-                    className="hidden lg:block rounded-xl border border-slate-200 bg-white px-2.5 py-2 dark:border-slate-800 dark:bg-slate-900"
-                  >
-                    <div className="flex flex-wrap items-center justify-center gap-1.5">
-                      {topEntries.map((entry, idx) => (
-                        <ColoredChoiceChip
-                          key={entry.id}
-                          id={entry.id}
-                          label={entry.name}
-                          side="top"
-                          color={entryColorById[entry.id] ?? getCalloutColor(idx)}
-                          isMatched={matchedIds.has(entry.id)}
-                          isSelected={selectedListEntryId === entry.id}
-                          isDragging={draggingItemId === entry.id}
-                          pinNumber={featurePinByEntryId[entry.id]}
-                          disabled={sessionFinished}
-                          onPointerStart={startArmDrag}
-                          onKeyboardActivate={handleListEntryClick}
-                          onHoverChange={(id) =>
-                            setHoveredEntryId(id && matchedIds.has(id) ? id : null)
-                          }
-                        />
-                      ))}
-                    </div>
-                  </div>
-                )}
-
+              <div>
                 <div
                   className={`grid grid-cols-1 gap-2.5 ${
                     mode === 'eslestirme' && !useMapOverlayChips
-                      ? 'items-stretch lg:grid-cols-[156px_minmax(0,1fr)_156px] xl:grid-cols-[168px_minmax(0,1fr)_168px]'
+                      ? 'items-start lg:grid-cols-[164px_minmax(0,1fr)_164px] xl:grid-cols-[176px_minmax(0,1fr)_176px]'
                       : mode === 'haritada-bul' || useMapOverlayChips
                         ? 'items-start lg:grid-cols-1'
                         : 'items-start lg:grid-cols-[minmax(0,1fr)_310px]'
                   }`}
                 >
-                  {/* Left Colorful Choices Column (Desktop only — mobile uses unified tray below map) */}
+                  {/* Left Colorful Choices Column (Desktop only — strictly clamped from map top corner to bottom corner) */}
                   {mode === 'eslestirme' && !useMapOverlayChips && (
                     <aside
                       data-testid="left-choice-rail"
-                      className="hidden lg:flex lg:flex-col h-full rounded-xl border border-slate-200 bg-white p-2 dark:border-slate-800 dark:bg-slate-900"
+                      style={{
+                        height: `${measuredMapHeight}px`,
+                        maxHeight: `${measuredMapHeight}px`,
+                      }}
+                      className={`hidden lg:flex lg:flex-col rounded-xl border border-slate-200 bg-white p-1.5 dark:border-slate-800 dark:bg-slate-900 ${
+                        leftRailMetrics.needsScroll ? 'overflow-y-auto' : 'overflow-hidden'
+                      }`}
                     >
-                      <div className="mb-1.5 flex shrink-0 items-center justify-between border-b border-slate-100 pb-1.5 dark:border-slate-800">
-                        <h2 className="text-[11px] font-bold text-slate-900 dark:text-slate-100">
+                      <div className="mb-1 flex shrink-0 items-center justify-between border-b border-slate-100 pb-1 dark:border-slate-800">
+                        <h2 className="text-[10.5px] font-bold leading-none text-slate-900 dark:text-slate-100">
                           Seçenekler (Sol)
                         </h2>
-                        <span className="font-mono text-[10px] text-slate-500 tabular-nums dark:text-slate-400">
+                        <span className="font-mono text-[10px] leading-none text-slate-500 tabular-nums dark:text-slate-400">
                           {leftEntries.filter((e) => matchedIds.has(e.id)).length}/{leftEntries.length}
                         </span>
                       </div>
                       <div
                         style={{ gap: `${leftRailMetrics.gapPx}px` }}
-                        className="flex flex-1 flex-col justify-evenly min-h-0"
+                        className={`flex flex-1 flex-col min-h-0 ${
+                          leftRailMetrics.needsScroll ? 'justify-start' : 'justify-between'
+                        }`}
                       >
                         {leftEntries.map((entry, idx) => (
                           <ColoredChoiceChip
@@ -1289,9 +1226,11 @@ export function AtlasModuleView({
                             isDragging={draggingItemId === entry.id}
                             pinNumber={featurePinByEntryId[entry.id]}
                             disabled={sessionFinished}
-                            fillHeight
+                            fillHeight={!leftRailMetrics.needsScroll}
                             maxHeightPx={leftRailMetrics.maxChipHeightPx}
                             dense={leftRailMetrics.dense}
+                            ultraCompact={leftRailMetrics.ultraCompact}
+                            singleLine={leftRailMetrics.singleLine}
                             onPointerStart={startArmDrag}
                             onKeyboardActivate={handleListEntryClick}
                             onHoverChange={(id) =>
@@ -1307,8 +1246,8 @@ export function AtlasModuleView({
                   <div
                     className={
                       mode === 'eslestirme' && !useMapOverlayChips
-                        ? 'min-w-0 space-y-3'
-                        : 'min-w-0 space-y-3 lg:self-center'
+                        ? 'min-w-0'
+                        : 'min-w-0 lg:self-center'
                     }
                   >
                     <div ref={mapMeasureRef} data-testid="map-measure-box">
@@ -1362,7 +1301,7 @@ export function AtlasModuleView({
                     {mode === 'eslestirme' && !useMapOverlayChips && (
                       <div
                         data-testid="mobile-atlas-option-tray"
-                        className="lg:hidden rounded-xl border border-slate-200 bg-white p-2.5 shadow-2xs dark:border-slate-800 dark:bg-slate-900"
+                        className="mt-3 lg:hidden rounded-xl border border-slate-200 bg-white p-2.5 shadow-2xs dark:border-slate-800 dark:bg-slate-900"
                       >
                         <div className="mb-2 flex flex-wrap items-center justify-between gap-2 border-b border-slate-100 pb-1.5 dark:border-slate-800">
                           <span className="text-xs font-bold text-slate-900 dark:text-slate-100">
@@ -1427,7 +1366,7 @@ export function AtlasModuleView({
                       <div
                         role="dialog"
                         aria-label="Harita oyun sonucu"
-                        className="rounded-xl border border-emerald-200 bg-white p-5 dark:border-emerald-900/70 dark:bg-slate-900"
+                        className="mt-3 rounded-xl border border-emerald-200 bg-white p-5 dark:border-emerald-900/70 dark:bg-slate-900"
                       >
                         <div className="flex flex-wrap items-center justify-between gap-4">
                           <div className="flex items-center gap-3">
@@ -1501,23 +1440,31 @@ export function AtlasModuleView({
                     )}
                   </div>
 
-                  {/* Right Colorful Choices Column (Desktop only — mobile uses unified tray below map) */}
+                  {/* Right Colorful Choices Column (Desktop only — strictly clamped from map top corner to bottom corner) */}
                   {mode === 'eslestirme' && !useMapOverlayChips && (
                     <aside
                       data-testid="right-choice-rail"
-                      className="hidden lg:flex lg:flex-col h-full rounded-xl border border-slate-200 bg-white p-2 dark:border-slate-800 dark:bg-slate-900"
+                      style={{
+                        height: `${measuredMapHeight}px`,
+                        maxHeight: `${measuredMapHeight}px`,
+                      }}
+                      className={`hidden lg:flex lg:flex-col rounded-xl border border-slate-200 bg-white p-1.5 dark:border-slate-800 dark:bg-slate-900 ${
+                        rightRailMetrics.needsScroll ? 'overflow-y-auto' : 'overflow-hidden'
+                      }`}
                     >
-                      <div className="mb-1.5 flex shrink-0 items-center justify-between border-b border-slate-100 pb-1.5 dark:border-slate-800">
-                        <h2 className="text-[11px] font-bold text-slate-900 dark:text-slate-100">
+                      <div className="mb-1 flex shrink-0 items-center justify-between border-b border-slate-100 pb-1 dark:border-slate-800">
+                        <h2 className="text-[10.5px] font-bold leading-none text-slate-900 dark:text-slate-100">
                           Seçenekler (Sağ)
                         </h2>
-                        <span className="font-mono text-[10px] text-slate-500 tabular-nums dark:text-slate-400">
+                        <span className="font-mono text-[10px] leading-none text-slate-500 tabular-nums dark:text-slate-400">
                           {rightEntries.filter((e) => matchedIds.has(e.id)).length}/{rightEntries.length}
                         </span>
                       </div>
                       <div
                         style={{ gap: `${rightRailMetrics.gapPx}px` }}
-                        className="flex flex-1 flex-col justify-evenly min-h-0"
+                        className={`flex flex-1 flex-col min-h-0 ${
+                          rightRailMetrics.needsScroll ? 'justify-start' : 'justify-between'
+                        }`}
                       >
                         {rightEntries.map((entry, idx) => (
                           <ColoredChoiceChip
@@ -1534,9 +1481,11 @@ export function AtlasModuleView({
                             isDragging={draggingItemId === entry.id}
                             pinNumber={featurePinByEntryId[entry.id]}
                             disabled={sessionFinished}
-                            fillHeight
+                            fillHeight={!rightRailMetrics.needsScroll}
                             maxHeightPx={rightRailMetrics.maxChipHeightPx}
                             dense={rightRailMetrics.dense}
+                            ultraCompact={rightRailMetrics.ultraCompact}
+                            singleLine={rightRailMetrics.singleLine}
                             onPointerStart={startArmDrag}
                             onKeyboardActivate={handleListEntryClick}
                             onHoverChange={(id) =>
@@ -2408,42 +2357,6 @@ export function AtlasModuleView({
                   </aside>
                 )}
                 </div>
-
-                {/* Bottom Overflow Pin Strip (Desktop only — mobile uses unified tray right below map) */}
-                {mode === 'eslestirme' && !useMapOverlayChips && bottomEntries.length > 0 && (
-                  <div
-                    aria-label="Alt harita seçenekleri"
-                    data-testid="bottom-overflow-chips"
-                    className="hidden lg:block rounded-xl border border-slate-200 bg-white px-2.5 py-2 dark:border-slate-800 dark:bg-slate-900"
-                  >
-                    <div className="flex flex-wrap items-center justify-center gap-1.5">
-                      {bottomEntries.map((entry, idx) => (
-                        <ColoredChoiceChip
-                          key={entry.id}
-                          id={entry.id}
-                          label={entry.name}
-                          side="bottom"
-                          color={
-                            entryColorById[entry.id] ??
-                            getCalloutColor(
-                              idx + leftEntries.length + rightEntries.length + topEntries.length
-                            )
-                          }
-                          isMatched={matchedIds.has(entry.id)}
-                          isSelected={selectedListEntryId === entry.id}
-                          isDragging={draggingItemId === entry.id}
-                          pinNumber={featurePinByEntryId[entry.id]}
-                          disabled={sessionFinished}
-                          onPointerStart={startArmDrag}
-                          onKeyboardActivate={handleListEntryClick}
-                          onHoverChange={(id) =>
-                            setHoveredEntryId(id && matchedIds.has(id) ? id : null)
-                          }
-                        />
-                      ))}
-                    </div>
-                  </div>
-                )}
               </div>
             )}
           </CalloutArmStage>
@@ -2568,140 +2481,6 @@ export function AtlasModuleView({
           })}
         </div>
       </section>
-
-      {/* Interactive Mini-Quiz + University Exam Questions */}
-      {combinedQuiz.length > 0 && (
-        <section
-          data-section-key={`atlas:${module.id}:quiz`}
-          data-section-label="Konu Testi ve Sorular"
-          className="rounded-xl border border-slate-200 bg-white p-6 dark:border-slate-800 dark:bg-slate-900"
-        >
-          <div className="flex flex-wrap items-center justify-between gap-3 border-b border-slate-100 pb-4 dark:border-slate-800">
-            <div>
-              <p className="text-xs font-semibold text-violet-700 dark:text-violet-400">
-                Çıkmış Sorular &amp; Konu Testi · TYT / AYT / MSÜ
-              </p>
-              <h2 className="mt-0.5 text-lg font-bold text-slate-900 dark:text-slate-50">
-                {module.title} — Üniversite Sınavı &amp; Konu Soruları
-              </h2>
-            </div>
-            <div className="flex items-center gap-3">
-              <div className="font-mono text-xs text-slate-500 dark:text-slate-400">
-                Doğru:{' '}
-                <strong className="text-emerald-700 dark:text-emerald-400">
-                  {quizCorrectCount}/{combinedQuiz.length}
-                </strong>
-              </div>
-              {onOpenExamCenter && (
-                <button
-                  type="button"
-                  onClick={onOpenExamCenter}
-                  className={`inline-flex items-center gap-1.5 rounded-lg px-3 py-1.5 text-xs font-semibold transition-all cursor-pointer ${getPastelButtonClass(
-                    'lavender'
-                  )}`}
-                >
-                  <GraduationCap className="h-3.5 w-3.5" />
-                  Tüm Sınav Soruları
-                </button>
-              )}
-            </div>
-          </div>
-
-          <div className="mt-5 space-y-6">
-            {combinedQuiz.map((q, qIdx) => {
-              const selected = quizAnswers[q.id];
-              const isAnswered = selected !== undefined;
-              const isCorrect = selected === q.correctIndex;
-              return (
-                <div key={q.id} className="space-y-3">
-                  <div className="flex flex-wrap items-center gap-2">
-                    {q.examSource && (
-                      <span className="inline-flex items-center gap-1 rounded-md border border-violet-200 bg-violet-50 px-2 py-0.5 font-mono text-[11px] font-bold text-violet-800 dark:border-violet-800 dark:bg-violet-950/60 dark:text-violet-300">
-                        {q.examSource}
-                      </span>
-                    )}
-                    <p className="text-sm font-semibold text-slate-900 dark:text-slate-100">
-                      {qIdx + 1}. {q.question}
-                    </p>
-                  </div>
-                  <div className="grid grid-cols-1 gap-2 sm:grid-cols-2">
-                    {q.options.map((option, optIdx) => {
-                      const picked = selected === optIdx;
-                      const showRight = isAnswered && optIdx === q.correctIndex;
-                      const showWrong = isAnswered && picked && !isCorrect;
-                      return (
-                        <button
-                          key={option}
-                          type="button"
-                          onClick={() => {
-                            if (isAnswered) return;
-                            const nextAnswers = { ...quizAnswers, [q.id]: optIdx };
-                            setQuizAnswers(nextAnswers);
-                            const answeredCount = combinedQuiz.filter(
-                              (item) => nextAnswers[item.id] !== undefined
-                            ).length;
-                            const nextCorrectCount = combinedQuiz.filter(
-                              (item) => nextAnswers[item.id] === item.correctIndex
-                            ).length;
-                            const hit = optIdx === q.correctIndex;
-                            if (answeredCount >= combinedQuiz.length) {
-                              const pct = Math.round(
-                                (nextCorrectCount / combinedQuiz.length) * 100
-                              );
-                              if (
-                                isPerfectQuizSuccess(
-                                  nextCorrectCount,
-                                  combinedQuiz.length,
-                                  pct
-                                )
-                              ) {
-                                playTone('perfect', soundEnabled);
-                                onPerfectCelebration?.();
-                              } else {
-                                playTone(hit ? 'complete' : 'wrong', soundEnabled);
-                              }
-                            } else {
-                              playTone(hit ? 'correct' : 'wrong', soundEnabled);
-                            }
-                          }}
-                          className={`flex items-center justify-between gap-2 rounded-lg border px-3.5 py-2.5 text-left text-xs font-medium transition-colors cursor-pointer ${
-                            showRight
-                              ? 'border-emerald-400 bg-emerald-50 text-emerald-900 dark:border-emerald-700 dark:bg-emerald-950/60 dark:text-emerald-200'
-                              : showWrong
-                                ? 'border-rose-400 bg-rose-50 text-rose-900 dark:border-rose-700 dark:bg-rose-950/60 dark:text-rose-200'
-                                : 'border-slate-200 bg-white text-slate-700 hover:border-sky-300 hover:bg-slate-50 dark:border-slate-800 dark:bg-slate-950 dark:text-slate-300 dark:hover:border-sky-700'
-                          }`}
-                        >
-                          <span>
-                            <strong className="mr-1.5 font-mono opacity-70">
-                              {String.fromCharCode(65 + optIdx)})
-                            </strong>
-                            {option}
-                          </span>
-                          {showRight && (
-                            <CheckCircle2 className="h-4 w-4 shrink-0 text-emerald-600 dark:text-emerald-400" />
-                          )}
-                          {showWrong && (
-                            <XCircle className="h-4 w-4 shrink-0 text-rose-600 dark:text-rose-400" />
-                          )}
-                        </button>
-                      );
-                    })}
-                  </div>
-                  {isAnswered && (
-                    <p className="rounded-lg bg-slate-50 px-3.5 py-2.5 text-xs text-slate-600 dark:bg-slate-950/60 dark:text-slate-300">
-                      <strong className="text-slate-900 dark:text-slate-100">
-                        Çözüm Açıklaması:{' '}
-                      </strong>
-                      {q.explanation}
-                    </p>
-                  )}
-                </div>
-              );
-            })}
-          </div>
-        </section>
-      )}
 
       {/* Quick Switcher to Other Atlas Pages */}
       <section className="rounded-xl border-2 border-slate-400/85 bg-white p-5 shadow-xs dark:border-slate-600 dark:bg-slate-900">

@@ -31,7 +31,11 @@ interface MapEditorPanelProps {
   canUndo: boolean;
   hasUnsavedGeometry: boolean;
   onSelectRiver: (riverId: string) => void;
-  onSaveGeometry: () => void;
+  onSaveGeometry: () => Promise<{
+    ok: boolean;
+    destination: 'live' | 'preview' | 'local-only';
+    message: string;
+  } | void> | void;
   justSaved?: boolean;
   onFinishEditing?: () => void;
   onUndo: () => void;
@@ -260,9 +264,14 @@ export function MapEditorPanel({
       <div className="space-y-2">
         <button
           type="button"
-          onClick={() => {
-            onSaveGeometry();
-            setStatusMsg('Harita düzenlemesi tarayıcıya kaydedildi.');
+          onClick={async () => {
+            setStatusMsg('Kaydediliyor...');
+            const result = await onSaveGeometry();
+            if (result && typeof result === 'object' && 'message' in result) {
+              setStatusMsg(result.message);
+            } else {
+              setStatusMsg('Harita düzenlemesi kaydedildi.');
+            }
           }}
           className="flex w-full items-center justify-center gap-2 rounded-lg bg-emerald-700 px-4 py-2.5 text-xs font-semibold text-white transition-colors hover:bg-emerald-800 dark:bg-emerald-600 dark:hover:bg-emerald-500 cursor-pointer"
         >

@@ -48,6 +48,23 @@ export interface LiveSiteStateApiResponse {
   updatedAtIso: string | null;
 }
 
+export type LiveSyncDestination = 'live' | 'preview' | 'local-only';
+
+export interface LiveSyncPublishResult {
+  ok: boolean;
+  destination: LiveSyncDestination;
+  message: string;
+}
+
+export function isPreviewHostname(hostname: string): boolean {
+  const normalized = hostname.trim().toLowerCase();
+  return (
+    normalized === 'localhost' ||
+    normalized === '127.0.0.1' ||
+    normalized.endsWith('.run.app')
+  );
+}
+
 export const SITE_STATE_KV_KEY = 'published_site_state_v1';
 export const MAX_SITE_STATE_BYTES = 8 * 1024 * 1024; // 8 MiB (Cloudflare KV supports up to 25 MiB)
 

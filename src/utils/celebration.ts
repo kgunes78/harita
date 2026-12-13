@@ -44,18 +44,6 @@ export function isPerfectMatchingSuccess(
 }
 
 /**
- * Returns true when a quiz/exam finishes with 100% success.
- */
-export function isPerfectQuizSuccess(
-  correctCount: number,
-  totalCount: number,
-  scorePct: number
-): boolean {
-  if (totalCount <= 0) return false;
-  return correctCount >= totalCount && scorePct >= 100;
-}
-
-/**
  * Generates multi-origin confetti particles (left cannon, right cannon, and top center shower)
  * for celebratory 100% success bursts.
  */

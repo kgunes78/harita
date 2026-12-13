@@ -39,9 +39,8 @@ import {
   buildCalloutColorMap,
   buildStrokeColorMap,
   computeBalancedSideRailMetrics,
-  computeMaxPerSideForMapHeight,
-  distributeChoicesAroundMap,
   getCalloutColor,
+  splitBalancedSideRails,
 } from '../utils/calloutPalette';
 import { getRiverLandformPhoto } from '../utils/landformMedia';
 import {
@@ -69,7 +68,11 @@ interface GameArenaViewProps {
     next: RiverGeometry,
     recordHistory?: boolean
   ) => void;
-  onSaveGeometry: () => void;
+  onSaveGeometry: () => Promise<{
+    ok: boolean;
+    destination: 'live' | 'preview' | 'local-only';
+    message: string;
+  }> | void;
   onUndoGeometry: () => void;
   onResetRiverGeometry: (riverId: string) => void;
   onResetAllGeometry: () => void;
@@ -173,9 +176,10 @@ export function GameArenaView({
   const [linkPinToRiver, setLinkPinToRiver] = useState(true);
   const [editorSavedNotice, setEditorSavedNotice] = useState(false);
 
-  const handleSaveEditorChanges = useCallback(() => {
-    onSaveGeometry();
+  const handleSaveEditorChanges = useCallback(async () => {
+    const result = await onSaveGeometry();
     setEditorSavedNotice(true);
+    return result;
   }, [onSaveGeometry]);
 
   const handleFinishEditing = useCallback(() => {
@@ -264,46 +268,26 @@ export function GameArenaView({
     if (!el) return;
     const syncHeight = (rawHeight: number) => {
       if (rawHeight <= 120) return;
-      const quantized = Math.round(rawHeight / 8) * 8;
-      setMeasuredMapHeight((prev) => (prev === quantized ? prev : quantized));
+      const exactHeight = Math.floor(rawHeight);
+      setMeasuredMapHeight((prev) => (prev === exactHeight ? prev : exactHeight));
     };
     syncHeight(el.getBoundingClientRect().height);
     if (typeof ResizeObserver === 'undefined') return;
-    const observer = new ResizeObserver((entries) => {
-      const entry = entries[0];
-      if (!entry) return;
-      syncHeight(entry.contentRect.height);
+    const observer = new ResizeObserver(() => {
+      syncHeight(el.getBoundingClientRect().height);
     });
     observer.observe(el);
     return () => observer.disconnect();
-  }, [mode]);
+  }, [mode, isMobileLandscape]);
 
-  const maxPerSide = useMemo(
+  const { left: leftRivers, right: rightRivers } = useMemo(
     () =>
-      computeMaxPerSideForMapHeight(
-        measuredMapHeight,
+      splitBalancedSideRails(
         alphabeticalSidebarRivers,
         matchedIds,
-        (r) => r.id,
-        (r) => r.name
+        (r) => r.id
       ),
-    [measuredMapHeight, alphabeticalSidebarRivers, matchedIds]
-  );
-
-  const {
-    left: leftRivers,
-    right: rightRivers,
-    top: topRivers,
-    bottom: bottomRivers,
-  } = useMemo(
-    () =>
-      distributeChoicesAroundMap(
-        alphabeticalSidebarRivers,
-        matchedIds,
-        (r) => r.id,
-        maxPerSide
-      ),
-    [alphabeticalSidebarRivers, matchedIds, maxPerSide]
+    [alphabeticalSidebarRivers, matchedIds]
   );
 
   const leftRailMetrics = useMemo(
@@ -1023,70 +1007,48 @@ export function GameArenaView({
         pinNumberById={riverPinById}
         hoveredItemId={hoveredRiverId}
         selectedItemId={selectedRiverId}
-        layoutVersion={`${basin}-${searchQuery}-${matchedIds.size}-${mapLayoutTick}-${isMobileLandscape}-${maxPerSide}`}
+        layoutVersion={`${basin}-${searchQuery}-${matchedIds.size}-${mapLayoutTick}-${isMobileLandscape}-${measuredMapHeight}`}
         mobileOverlayItems={useMapOverlayChips ? mobileOverlayItems : undefined}
         onArmDrop={(itemId, targetId) => handlePinDrop(targetId, itemId)}
         onChipClick={handleSidebarRiverClick}
         onMatchedLabelHover={setHoveredRiverId}
       >
         {({ startArmDrag, draggingItemId, dragHoveredTargetId }) => (
-          <div className="space-y-2.5">
-            {/* Top Overflow River Pin Strip (Desktop only — mobile uses unified tray below map) */}
-            {mode === 'eslestirme' && !useMapOverlayChips && topRivers.length > 0 && (
-              <div
-                aria-label="Üst akarsu seçenekleri"
-                data-testid="top-overflow-chips"
-                className="hidden lg:block rounded-xl border border-slate-200 bg-white px-2.5 py-2 dark:border-slate-800 dark:bg-slate-900"
-              >
-                <div className="flex flex-wrap items-center justify-center gap-1.5">
-                  {topRivers.map((river, idx) => (
-                    <ColoredChoiceChip
-                      key={river.id}
-                      id={river.id}
-                      label={river.name}
-                      side="top"
-                      color={riverColorById[river.id] ?? getCalloutColor(idx)}
-                      isMatched={matchedIds.has(river.id)}
-                      isSelected={selectedRiverId === river.id}
-                      isDragging={draggingItemId === river.id}
-                      pinNumber={river.pinNumber}
-                      onPointerStart={startArmDrag}
-                      onKeyboardActivate={handleSidebarRiverClick}
-                      onHoverChange={(id) =>
-                        setHoveredRiverId(id && matchedIds.has(id) ? id : null)
-                      }
-                    />
-                  ))}
-                </div>
-              </div>
-            )}
-
+          <div>
             <div
               className={`grid grid-cols-1 gap-2.5 ${
                 mode === 'eslestirme' && !useMapOverlayChips
-                  ? 'items-stretch lg:grid-cols-[156px_minmax(0,1fr)_156px] xl:grid-cols-[168px_minmax(0,1fr)_168px]'
+                  ? 'items-start lg:grid-cols-[164px_minmax(0,1fr)_164px] xl:grid-cols-[176px_minmax(0,1fr)_176px]'
                   : mode === 'kesif' || mode === 'duzenle'
                     ? 'items-start lg:grid-cols-[minmax(0,1fr)_340px]'
                     : 'items-start lg:grid-cols-1'
               }`}
             >
-              {/* Left River Column (Desktop only — mobile uses unified tray below map) */}
+              {/* Left River Column (Desktop only — strictly clamped from map top corner to bottom corner) */}
               {mode === 'eslestirme' && !useMapOverlayChips && (
                 <aside
                   data-testid="left-choice-rail"
-                  className="hidden lg:flex lg:flex-col h-full rounded-xl border border-slate-200 bg-white p-2 dark:border-slate-800 dark:bg-slate-900"
+                  style={{
+                    height: `${measuredMapHeight}px`,
+                    maxHeight: `${measuredMapHeight}px`,
+                  }}
+                  className={`hidden lg:flex lg:flex-col rounded-xl border border-slate-200 bg-white p-1.5 dark:border-slate-800 dark:bg-slate-900 ${
+                    leftRailMetrics.needsScroll ? 'overflow-y-auto' : 'overflow-hidden'
+                  }`}
                 >
-                  <div className="mb-1.5 flex shrink-0 items-center justify-between border-b border-slate-100 pb-1.5 dark:border-slate-800">
-                    <h2 className="text-[11px] font-bold text-slate-900 dark:text-slate-100">
+                  <div className="mb-1 flex shrink-0 items-center justify-between border-b border-slate-100 pb-1 dark:border-slate-800">
+                    <h2 className="text-[10.5px] font-bold leading-none text-slate-900 dark:text-slate-100">
                       Akarsular (Sol)
                     </h2>
-                    <span className="font-mono text-[10px] text-slate-500 tabular-nums dark:text-slate-400">
+                    <span className="font-mono text-[10px] leading-none text-slate-500 tabular-nums dark:text-slate-400">
                       {leftRivers.filter((r) => matchedIds.has(r.id)).length}/{leftRivers.length}
                     </span>
                   </div>
                   <div
                     style={{ gap: `${leftRailMetrics.gapPx}px` }}
-                    className="flex flex-1 flex-col justify-evenly min-h-0"
+                    className={`flex flex-1 flex-col min-h-0 ${
+                      leftRailMetrics.needsScroll ? 'justify-start' : 'justify-between'
+                    }`}
                   >
                     {leftRivers.map((river, idx) => (
                       <ColoredChoiceChip
@@ -1099,9 +1061,11 @@ export function GameArenaView({
                         isSelected={selectedRiverId === river.id}
                         isDragging={draggingItemId === river.id}
                         pinNumber={river.pinNumber}
-                        fillHeight
+                        fillHeight={!leftRailMetrics.needsScroll}
                         maxHeightPx={leftRailMetrics.maxChipHeightPx}
                         dense={leftRailMetrics.dense}
+                        ultraCompact={leftRailMetrics.ultraCompact}
+                        singleLine={leftRailMetrics.singleLine}
                         onPointerStart={startArmDrag}
                         onKeyboardActivate={handleSidebarRiverClick}
                         onHoverChange={(id) =>
@@ -1117,8 +1081,8 @@ export function GameArenaView({
               <div
                 className={
                   mode === 'eslestirme' && !useMapOverlayChips
-                    ? 'min-w-0 space-y-3'
-                    : 'min-w-0 space-y-3 lg:self-center'
+                    ? 'min-w-0'
+                    : 'min-w-0 lg:self-center'
                 }
               >
                 <div ref={mapMeasureRef} data-testid="map-measure-box">
@@ -1163,7 +1127,7 @@ export function GameArenaView({
                 {mode === 'eslestirme' && !useMapOverlayChips && (
                   <div
                     data-testid="mobile-river-option-tray"
-                    className="lg:hidden rounded-xl border border-slate-200 bg-white p-2.5 shadow-2xs dark:border-slate-800 dark:bg-slate-900"
+                    className="mt-3 lg:hidden rounded-xl border border-slate-200 bg-white p-2.5 shadow-2xs dark:border-slate-800 dark:bg-slate-900"
                   >
                     <div className="mb-2 flex flex-wrap items-center justify-between gap-2 border-b border-slate-100 pb-1.5 dark:border-slate-800">
                       <span className="text-xs font-bold text-slate-900 dark:text-slate-100">
@@ -1227,7 +1191,7 @@ export function GameArenaView({
                   <div
                     role="dialog"
                     aria-label="Oyun sonucu"
-                    className="rounded-xl border border-emerald-200 bg-white p-6 dark:border-emerald-900/70 dark:bg-slate-900"
+                    className="mt-3 rounded-xl border border-emerald-200 bg-white p-6 dark:border-emerald-900/70 dark:bg-slate-900"
                   >
                     <div className="flex flex-wrap items-center justify-between gap-4">
                       <div className="flex items-center gap-3">
@@ -1301,23 +1265,31 @@ export function GameArenaView({
                 )}
               </div>
 
-              {/* Right River Column (Desktop only — mobile uses unified tray below map) */}
+              {/* Right River Column (Desktop only — strictly clamped from map top corner to bottom corner) */}
               {mode === 'eslestirme' && !useMapOverlayChips && (
                 <aside
                   data-testid="right-choice-rail"
-                  className="hidden lg:flex lg:flex-col h-full rounded-xl border border-slate-200 bg-white p-2 dark:border-slate-800 dark:bg-slate-900"
+                  style={{
+                    height: `${measuredMapHeight}px`,
+                    maxHeight: `${measuredMapHeight}px`,
+                  }}
+                  className={`hidden lg:flex lg:flex-col rounded-xl border border-slate-200 bg-white p-1.5 dark:border-slate-800 dark:bg-slate-900 ${
+                    rightRailMetrics.needsScroll ? 'overflow-y-auto' : 'overflow-hidden'
+                  }`}
                 >
-                  <div className="mb-1.5 flex shrink-0 items-center justify-between border-b border-slate-100 pb-1.5 dark:border-slate-800">
-                    <h2 className="text-[11px] font-bold text-slate-900 dark:text-slate-100">
+                  <div className="mb-1 flex shrink-0 items-center justify-between border-b border-slate-100 pb-1 dark:border-slate-800">
+                    <h2 className="text-[10.5px] font-bold leading-none text-slate-900 dark:text-slate-100">
                       Akarsular (Sağ)
                     </h2>
-                    <span className="font-mono text-[10px] text-slate-500 tabular-nums dark:text-slate-400">
+                    <span className="font-mono text-[10px] leading-none text-slate-500 tabular-nums dark:text-slate-400">
                       {rightRivers.filter((r) => matchedIds.has(r.id)).length}/{rightRivers.length}
                     </span>
                   </div>
                   <div
                     style={{ gap: `${rightRailMetrics.gapPx}px` }}
-                    className="flex flex-1 flex-col justify-evenly min-h-0"
+                    className={`flex flex-1 flex-col min-h-0 ${
+                      rightRailMetrics.needsScroll ? 'justify-start' : 'justify-between'
+                    }`}
                   >
                     {rightRivers.map((river, idx) => (
                       <ColoredChoiceChip
@@ -1330,9 +1302,11 @@ export function GameArenaView({
                         isSelected={selectedRiverId === river.id}
                         isDragging={draggingItemId === river.id}
                         pinNumber={river.pinNumber}
-                        fillHeight
+                        fillHeight={!rightRailMetrics.needsScroll}
                         maxHeightPx={rightRailMetrics.maxChipHeightPx}
                         dense={rightRailMetrics.dense}
+                        ultraCompact={rightRailMetrics.ultraCompact}
+                        singleLine={rightRailMetrics.singleLine}
                         onPointerStart={startArmDrag}
                         onKeyboardActivate={handleSidebarRiverClick}
                         onHoverChange={(id) =>
@@ -1468,39 +1442,6 @@ export function GameArenaView({
               />
             )}
             </div>
-
-            {/* Bottom Overflow River Pin Strip (Desktop only — mobile uses unified tray below map) */}
-            {mode === 'eslestirme' && !useMapOverlayChips && bottomRivers.length > 0 && (
-              <div
-                aria-label="Alt akarsu seçenekleri"
-                data-testid="bottom-overflow-chips"
-                className="hidden lg:block rounded-xl border border-slate-200 bg-white px-2.5 py-2 dark:border-slate-800 dark:bg-slate-900"
-              >
-                <div className="flex flex-wrap items-center justify-center gap-1.5">
-                  {bottomRivers.map((river, idx) => (
-                    <ColoredChoiceChip
-                      key={river.id}
-                      id={river.id}
-                      label={river.name}
-                      side="bottom"
-                      color={
-                        riverColorById[river.id] ??
-                        getCalloutColor(idx + leftRivers.length + rightRivers.length + topRivers.length)
-                      }
-                      isMatched={matchedIds.has(river.id)}
-                      isSelected={selectedRiverId === river.id}
-                      isDragging={draggingItemId === river.id}
-                      pinNumber={river.pinNumber}
-                      onPointerStart={startArmDrag}
-                      onKeyboardActivate={handleSidebarRiverClick}
-                      onHoverChange={(id) =>
-                        setHoveredRiverId(id && matchedIds.has(id) ? id : null)
-                      }
-                    />
-                  ))}
-                </div>
-              </div>
-            )}
           </div>
         )}
       </CalloutArmStage>

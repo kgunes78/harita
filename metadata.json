@@ -1,6 +1,6 @@
 {
   "name": "Türkiye Akarsu Atlası — Coğrafya Eğitim Platformu",
-  "description": "Türkiye'nin 30 büyük akarsuyunu, 6 su havzasını, deltalarını ve barajlarını etkileşimli harita oyunu, müfredat dersleri ve YKS/KPSS sınavlarıyla öğreten coğrafya eğitim platformu.",
+  "description": "Türkiye'nin büyük akarsularını, 6 su havzasını, deltalarını ve barajlarını etkileşimli harita oyunu ve müfredat dersleriyle öğreten coğrafya eğitim platformu.",
   "requestFramePermissions": [],
   "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
 }

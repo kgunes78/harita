@@ -183,7 +183,9 @@ export interface FourSidedDistribution<T> {
   bottom: T[];
 }
 
-const SIDE_ASIDE_CHROME_PX = 48;
+const SIDE_ASIDE_CHROME_PX = 36;
+const MIN_COMFORTABLE_CHIP_SLOT_PX = 20;
+const MIN_NO_SCROLL_CHIP_PX = 17;
 const SINGLE_LINE_CHIP_SLOT_PX = 28;
 const TWO_LINE_CHIP_SLOT_PX = 42;
 const THREE_LINE_CHIP_SLOT_PX = 56;
@@ -192,7 +194,7 @@ const THREE_LINE_CHAR_THRESHOLD = 34;
 
 /**
  * Estimates the vertical pixel slot height (button + gap) of a compact sidebar chip
- * inside a 156px-168px flanking column.
+ * inside a flanking column.
  */
 export function estimateChipSlotHeight(label: string): number {
   const trimmed = label.trim();
@@ -205,16 +207,31 @@ export function estimateChipSlotHeight(label: string): number {
 }
 
 /**
+ * Orders unmatched items first (matched items settle at the bottom) and splits all items
+ * evenly 50/50 between the Left and Right rails flanking the map, guaranteeing zero pins
+ * hang below or float above the map.
+ */
+export function splitBalancedSideRails<T>(
+  items: T[],
+  matchedIds: ReadonlySet<string>,
+  getId: (item: T) => string
+): { left: T[]; right: T[] } {
+  const ordered = sortUnmatchedFirst(items, matchedIds, getId);
+  return splitItemsLeftRight(ordered);
+}
+
+/**
  * Computes the maximum number of chips per side (Left / Right) that fit within the
  * rendered height of the map without overflowing past the map's vertical bounds.
- * When all items fit beside the map, returns enough capacity so zero pins move to top/bottom.
+ * Accounts for automatic single-line compression on dense maps so standard modules
+ * keep 100% of pins on the Left & Right rails.
  */
 export function computeMaxPerSideForMapHeight<T>(
   mapHeightPx: number,
   items: T[],
   matchedIds: ReadonlySet<string>,
   getId: (item: T) => string,
-  getLabel: (item: T) => string
+  _getLabel: (item: T) => string
 ): number {
   if (items.length === 0) return 12;
   const effectiveMapHeight =
@@ -222,36 +239,17 @@ export function computeMaxPerSideForMapHeight<T>(
   const availableHeight = Math.max(120, effectiveMapHeight - SIDE_ASIDE_CHROME_PX);
 
   const ordered = sortUnmatchedFirst(items, matchedIds, getId);
-  const heights = ordered.map((item) => estimateChipSlotHeight(getLabel(item)));
-  const prefix: number[] = new Array(heights.length + 1).fill(0);
-  for (let i = 0; i < heights.length; i++) {
-    prefix[i + 1] = prefix[i] + heights[i];
-  }
-  const rangeHeight = (start: number, end: number) =>
-    Math.max(0, (prefix[end] ?? prefix[heights.length]) - (prefix[start] ?? 0));
-
-  // If the full list fits cleanly on Left & Right without overflowing the map, keep all items on the sides.
   const fullHalf = Math.ceil(ordered.length / 2);
-  if (
-    rangeHeight(0, fullHalf) <= availableHeight &&
-    rangeHeight(fullHalf, ordered.length) <= availableHeight
-  ) {
+  const maxSingleLinePerSide = Math.max(
+    1,
+    Math.floor(availableHeight / MIN_COMFORTABLE_CHIP_SLOT_PX)
+  );
+
+  if (fullHalf <= maxSingleLinePerSide) {
     return fullHalf;
   }
 
-  // Otherwise, fit as many balanced items per side as stay strictly within the map's height.
-  let bestK = 1;
-  const maxCandidate = Math.floor(ordered.length / 2);
-  for (let k = 1; k <= maxCandidate; k++) {
-    const leftH = rangeHeight(0, k);
-    const rightH = rangeHeight(k, k * 2);
-    if (leftH <= availableHeight && rightH <= availableHeight) {
-      bestK = k;
-    } else {
-      break;
-    }
-  }
-  return bestK;
+  return maxSingleLinePerSide;
 }
 
 /**
@@ -297,17 +295,24 @@ export function distributeChoicesAroundMap<T>(
 }
 
 export interface SideRailMetrics {
-  /** Compact mode for dense rails (>14 items per side) */
+  /** Compact mode when per-chip height is tight (<32px) */
   dense: boolean;
+  /** Ultra-compact single-line mode for very dense rails (<25px per chip) */
+  ultraCompact: boolean;
+  /** Lock labels to single-line truncation with full-name tooltip so wrapping never pushes the rail past the map bottom */
+  singleLine: boolean;
+  /** Only enable internal rail scrolling for very large custom maps that exceed physical height */
+  needsScroll: boolean;
   /** Vertical gap in pixels between chips */
   gapPx: number;
-  /** Maximum height per chip so sparse filtered rails stay tasteful while standard rails fill 100% height */
+  /** Exact height ceiling per chip so rails align strictly from map top corner to bottom corner */
   maxChipHeightPx: number;
 }
 
 /**
  * Computes balanced vertical sizing metrics for a side choice column so the left and right
- * rails span the full map height evenly without leaving vertical whitespace gaps.
+ * rails span strictly from the map's top corner to its bottom corner with zero overhang
+ * and zero wasted vertical whitespace.
  */
 export function computeBalancedSideRailMetrics(
   itemCount: number,
@@ -317,25 +322,31 @@ export function computeBalancedSideRailMetrics(
   const effectiveHeight =
     Number.isFinite(mapHeightPx) && mapHeightPx > 120 ? mapHeightPx : 560;
   const available = Math.max(120, effectiveHeight - SIDE_ASIDE_CHROME_PX);
+  const rawSlotPx = available / safeCount;
 
-  if (safeCount > 16) {
-    return {
-      dense: true,
-      gapPx: 3,
-      maxChipHeightPx: Math.max(26, Math.ceil(available / safeCount)),
-    };
-  }
-  if (safeCount > 10) {
-    return {
-      dense: false,
-      gapPx: 4,
-      maxChipHeightPx: Math.max(36, Math.min(72, Math.ceil(available / safeCount))),
-    };
-  }
+  const gapPx =
+    rawSlotPx < 25 ? 2 : rawSlotPx < 35 ? 3 : rawSlotPx < 48 ? 4 : 6;
+  const totalGaps = gapPx * Math.max(0, safeCount - 1);
+  const exactChipHeight = (available - totalGaps) / safeCount;
+
+  const needsScroll = exactChipHeight < MIN_NO_SCROLL_CHIP_PX;
+  const ultraCompact = exactChipHeight < 25;
+  const dense = exactChipHeight < 32;
+  const singleLine = exactChipHeight < 38;
+
+  const maxChipHeightPx = needsScroll
+    ? 24
+    : safeCount <= 10
+      ? Math.max(36, Math.min(92, Math.floor(exactChipHeight)))
+      : Math.max(MIN_NO_SCROLL_CHIP_PX, Math.floor(exactChipHeight));
+
   return {
-    dense: false,
-    gapPx: 6,
-    maxChipHeightPx: Math.max(48, Math.min(92, Math.ceil(available / safeCount))),
+    dense,
+    ultraCompact,
+    singleLine,
+    needsScroll,
+    gapPx,
+    maxChipHeightPx,
   };
 }
 

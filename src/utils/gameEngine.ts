@@ -260,24 +260,6 @@ export function calculateAccuracy(correctCount: number, wrongAttempts: number): 
   return Math.round((correctCount / totalAttempts) * 100);
 }
 
-export function gradeQuiz(
-  answers: Record<string, number>,
-  questions: { id: string; correctIndex: number }[]
-): { correctCount: number; totalCount: number; scorePct: number } {
-  const totalCount = questions.length;
-  if (totalCount === 0) {
-    return { correctCount: 0, totalCount: 0, scorePct: 0 };
-  }
-  const correctCount = questions.reduce((acc, q) => {
-    return acc + (answers[q.id] === q.correctIndex ? 1 : 0);
-  }, 0);
-  return {
-    correctCount,
-    totalCount,
-    scorePct: Math.round((correctCount / totalCount) * 100),
-  };
-}
-
 export function computeBasinMastery(
   rivers: River[],
   masteredRiverIds: string[]
@@ -311,7 +293,6 @@ export const DEFAULT_USER_PROGRESS: UserProgress = {
   masteredRiverIds: [],
   missedRiverCounts: {},
   gameHistory: [],
-  quizHistory: [],
 };
 
 export const STORAGE_KEY = 'turkiye-akarsu-atlas-progress-v1';
@@ -332,7 +313,6 @@ export function parseStoredProgress(raw: string | null): UserProgress {
           ? parsed.missedRiverCounts
           : {},
       gameHistory: Array.isArray(parsed.gameHistory) ? parsed.gameHistory : [],
-      quizHistory: Array.isArray(parsed.quizHistory) ? parsed.quizHistory : [],
     };
   } catch {
     return DEFAULT_USER_PROGRESS;

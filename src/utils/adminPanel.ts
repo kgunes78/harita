@@ -142,7 +142,6 @@ const SCOPE_LABELS: Record<string, string> = {
   ogrenme: 'Öğrenme Yolu',
   oyun: 'Türkiye Akarsuları',
   rehber: 'Akarsu Rehberi',
-  sinav: 'Sınav Merkezi',
   ilerleme: 'İlerleme',
   global: 'Genel',
 };

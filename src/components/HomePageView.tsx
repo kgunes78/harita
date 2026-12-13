@@ -4,7 +4,6 @@ import {
   Compass,
   Flame,
   Globe2,
-  GraduationCap,
   Layers,
   Map as MapIcon,
   Mountain,
@@ -99,16 +98,6 @@ export function HomePageView({
             >
               <Globe2 className="h-4 w-4" />
               <span>Dünya Coğrafyasına Git</span>
-            </button>
-            <button
-              type="button"
-              onClick={() => onNavigateTab('sinav')}
-              className={`inline-flex min-h-[44px] w-full sm:w-auto items-center justify-center gap-2 rounded-lg px-5 py-2.5 sm:py-3 text-sm font-semibold transition-all focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-violet-500 whitespace-nowrap cursor-pointer ${getPastelButtonClass(
-                'lavender'
-              )}`}
-            >
-              <GraduationCap className="h-4 w-4" />
-              <span>Çıkmış Sınav Soruları</span>
             </button>
           </div>
         </div>

@@ -159,12 +159,7 @@ const EDITABLE_PAGE_TARGETS: {
   {
     id: 'ogrenme',
     label: 'Öğrenme Yolu',
-    description: 'Ünite başlıkları, özet notlar ve kavram kontrolleri',
-  },
-  {
-    id: 'sinav',
-    label: 'Sınav Merkezi',
-    description: 'Sınav paketleri, başlıklar ve yönlendirme yazıları',
+    description: 'Ünite başlıkları ve özet notlar',
   },
 ];
 

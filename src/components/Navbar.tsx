@@ -21,7 +21,6 @@ interface NavbarProps {
 const TURKEY_STUDY_TOOLS: { id: PlatformTab; label: string; subtitle: string }[] = [
   { id: 'ogrenme', label: 'Öğrenme Yolu', subtitle: '6 Ünitelik Akarsu Müfredatı' },
   { id: 'rehber', label: 'Akarsu Rehberi', subtitle: '40 Akarsu Bilgi Kartı' },
-  { id: 'sinav', label: 'Sınav Merkezi', subtitle: 'TYT / AYT / MSÜ Çıkmış Sorular & Testler' },
   { id: 'ilerleme', label: 'İlerleme Raporu', subtitle: 'Puanlar ve Ustalaşma Takibi' },
 ];
 
@@ -59,7 +58,6 @@ export function Navbar({
     activeTab === 'oyun' ||
     activeTab === 'ogrenme' ||
     activeTab === 'rehber' ||
-    activeTab === 'sinav' ||
     activeTab === 'ilerleme' ||
     (activeTab === 'atlas' &&
       turkeyModules.some((m) => m.id === activeAtlasModuleId));
@@ -231,10 +229,10 @@ export function Navbar({
                     </div>
                   </div>
 
-                  {/* Right: Türkiye Çalışma ve Sınav Araçları */}
+                  {/* Right: Türkiye Çalışma Araçları */}
                   <div className="border-l border-slate-100 pl-4 dark:border-slate-800">
                     <p className="mb-2 px-2.5 text-[11px] font-semibold uppercase tracking-wider text-slate-500 dark:text-slate-400">
-                      Çalışma ve Sınav Araçları
+                      Çalışma Araçları
                     </p>
                     <div className="space-y-1">
                       {TURKEY_STUDY_TOOLS.map((tool) => {

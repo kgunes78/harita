@@ -6,13 +6,7 @@ import {
   MAP_IMAGE_HEIGHT,
   MAP_IMAGE_WIDTH,
 } from '../data/riverMapGeometry';
-import { EXAM_PACKS, QUIZ_QUESTIONS } from '../data/exams';
-import {
-  ALL_OSYM_EXAM_PACKS,
-  ALL_OSYM_QUIZ_QUESTIONS,
-  filterOsymQuestionsByExamType,
-  getOsymQuestionsForModule,
-} from '../data/osymQuestions';
+import { existsSync } from 'node:fs';
 import { LEARNING_UNITS } from '../data/curriculum';
 import { ATLAS_MODULES, ATLAS_MODULES_BY_ID } from '../data/atlasModules';
 import { ATLAS_MAP_CONFIGS } from '../data/atlasMapFeatures';
@@ -55,7 +49,6 @@ import {
   formatTimer,
   getInitialTimerSeconds,
   getWeakestRivers,
-  gradeQuiz,
   insertVertexAt,
   isGeometryCustomized,
   moveVertexAt,
@@ -142,7 +135,6 @@ test('all 15 Turkey and World atlas modules exist with complete content includin
   for (const mod of ATLAS_MODULES) {
     if (mod.id !== 'turkiye-akarsulari') {
       assert.ok(mod.entries.length >= 9, `${mod.title} should have curated entries`);
-      assert.ok(mod.quiz.length >= 3, `${mod.title} should have quiz questions`);
     }
   }
 });
@@ -250,17 +242,8 @@ test('scoring, accuracy, and timer helpers calculate deterministically', () => {
   assert.equal(calculateAccuracy(8, 2), 80);
 });
 
-test('quiz grading, mastery, curriculum, and weak-river tracking work accurately', () => {
+test('mastery, curriculum, and weak-river tracking work accurately', () => {
   assert.equal(LEARNING_UNITS.length, 6);
-  const sampleQs = QUIZ_QUESTIONS.slice(0, 4);
-  const answers: Record<string, number> = {
-    [sampleQs[0].id]: sampleQs[0].correctIndex,
-    [sampleQs[1].id]: sampleQs[1].correctIndex,
-    [sampleQs[2].id]: sampleQs[2].correctIndex,
-    [sampleQs[3].id]: (sampleQs[3].correctIndex + 1) % 4,
-  };
-  const graded = gradeQuiz(answers, sampleQs);
-  assert.equal(graded.scorePct, 75);
 
   const mastery = computeBasinMastery(RIVERS, ['susurluk', 'aras']);
   assert.equal(mastery.marmara.pct, 100);
@@ -683,43 +666,18 @@ test('areal zone reshape/rotate and linear pin-drag/vertex editing helpers work 
   assert.equal(parsedEdits['turkiye-ovalari']['konya-ovasi'].zones?.[0].rx, 92);
 });
 
-test('ÖSYM university entrance exam question bank covers all 15 modules and full YKS geography curriculum', () => {
-  assert.equal(ALL_OSYM_EXAM_PACKS.length, 10);
-  assert.equal(ALL_OSYM_QUIZ_QUESTIONS.length, 80);
-  assert.equal(EXAM_PACKS.length, 13);
-  assert.equal(QUIZ_QUESTIONS.length, 98);
-
-  const seenIds = new Set<string>();
-  for (const q of ALL_OSYM_QUIZ_QUESTIONS) {
-    assert.ok(!seenIds.has(q.id), `Duplicate ÖSYM question ID ${q.id}`);
-    seenIds.add(q.id);
-    assert.equal(q.options.length, 5, `ÖSYM question ${q.id} must have 5 options (A-E)`);
-    assert.ok(
-      q.correctIndex >= 0 && q.correctIndex < q.options.length,
-      `Invalid correctIndex for ${q.id}`
-    );
-    assert.ok(Boolean(q.examSource && q.examSource.trim().length > 0), `Missing examSource on ${q.id}`);
-    assert.ok(q.explanation.length >= 30, `Explanation too short on ${q.id}`);
-  }
+test('all copyrighted exam banks, quizzes, and unit control tests are completely removed', () => {
+  assert.equal(existsSync('src/components/ExamCenterView.tsx'), false);
+  assert.equal(existsSync('src/data/exams.ts'), false);
+  assert.equal(existsSync('src/data/osymQuestions.ts'), false);
+  assert.equal(existsSync('src/data/osymGeneralQuestions.ts'), false);
 
   for (const mod of ATLAS_MODULES) {
-    const linked = getOsymQuestionsForModule(mod.id);
-    assert.ok(
-      linked.length >= 1,
-      `Expected at least 1 ÖSYM university exam question for module ${mod.id}`
-    );
+    assert.equal('quiz' in mod, false, `Expected no quiz property on module ${mod.id}`);
   }
-
-  // Verify exam-type filtering partitions all 80 ÖSYM questions cleanly
-  const tytCount = filterOsymQuestionsByExamType(ALL_OSYM_QUIZ_QUESTIONS, 'tyt').length;
-  const aytCount = filterOsymQuestionsByExamType(ALL_OSYM_QUIZ_QUESTIONS, 'ayt').length;
-  const msuCount = filterOsymQuestionsByExamType(ALL_OSYM_QUIZ_QUESTIONS, 'msu').length;
-  const ygsLysCount = filterOsymQuestionsByExamType(ALL_OSYM_QUIZ_QUESTIONS, 'ygs-lys').length;
-  assert.ok(tytCount >= 18, `Expected >= 18 TYT questions, got ${tytCount}`);
-  assert.ok(aytCount >= 18, `Expected >= 18 AYT questions, got ${aytCount}`);
-  assert.ok(msuCount >= 6, `Expected >= 6 MSÜ questions, got ${msuCount}`);
-  assert.ok(ygsLysCount >= 10, `Expected >= 10 YGS/LYS questions, got ${ygsLysCount}`);
-  assert.equal(tytCount + aytCount + msuCount + ygsLysCount, ALL_OSYM_QUIZ_QUESTIONS.length);
+  for (const unit of LEARNING_UNITS) {
+    assert.equal('conceptChecks' in unit, false, `Expected no conceptChecks on unit ${unit.id}`);
+  }
 });
 
 test('published admin backup defaults are permanently baked into built-in rivers, atlas maps, texts, and hidden blocks', () => {

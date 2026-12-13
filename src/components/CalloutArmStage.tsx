@@ -843,6 +843,8 @@ interface ColoredChoiceChipProps {
   fillHeight?: boolean;
   maxHeightPx?: number;
   dense?: boolean;
+  ultraCompact?: boolean;
+  singleLine?: boolean;
   onPointerStart: (
     itemId: string,
     side: CalloutSide,
@@ -871,6 +873,8 @@ export function ColoredChoiceChip({
   fillHeight = false,
   maxHeightPx,
   dense = false,
+  ultraCompact = false,
+  singleLine = false,
   onPointerStart,
   onKeyboardActivate,
   onHoverChange,
@@ -891,6 +895,7 @@ export function ColoredChoiceChip({
   return (
     <button
       type="button"
+      title={label}
       data-callout-chip={id}
       data-chip-matched={isMatched ? 'true' : 'false'}
       disabled={disabled}
@@ -920,7 +925,7 @@ export function ColoredChoiceChip({
           ? 'w-auto max-w-[170px]'
           : stretchVertical
             ? 'w-full flex-1 min-h-0'
-            : 'w-full'
+            : 'w-full shrink-0'
       } ${flexDirClass} ${
         isMatched
           ? 'cursor-default'
@@ -939,14 +944,24 @@ export function ColoredChoiceChip({
           color: color.text,
           opacity: isMatched ? 0.45 : 1,
         }}
-        className={`flex items-center justify-between gap-1 rounded-md border-[1.5px] text-left font-semibold shadow-xs transition-all duration-150 ${
-          dense ? 'text-[11px]' : 'text-[11px] xl:text-xs'
+        className={`flex items-center justify-between gap-1 overflow-hidden rounded-md border-[1.5px] text-left font-semibold shadow-xs transition-all duration-150 ${
+          ultraCompact
+            ? 'text-[10.5px]'
+            : dense
+              ? 'text-[11px]'
+              : 'text-[11px] xl:text-xs'
         } ${
           isHorizontalStrip
             ? 'px-2 py-1'
             : stretchVertical
-              ? `flex-1 h-full min-w-0 px-2 ${dense ? 'py-0.5' : 'py-1'}`
-              : 'flex-1 min-w-0 px-2 py-1'
+              ? `flex-1 h-full min-w-0 ${
+                  ultraCompact
+                    ? 'px-1.5 py-0'
+                    : dense
+                      ? 'px-2 py-0.5'
+                      : 'px-2 py-1'
+                }`
+              : `flex-1 min-w-0 ${ultraCompact ? 'px-1.5 py-0.5' : 'px-2 py-1'}`
         } ${
           isMatched
             ? 'border-dashed group-hover:opacity-85'
@@ -958,8 +973,12 @@ export function ColoredChoiceChip({
         }`}
       >
         <span
-          className={`leading-tight ${
-            isHorizontalStrip ? 'truncate max-w-[132px]' : 'line-clamp-2'
+          className={`${ultraCompact ? 'leading-none' : 'leading-tight'} ${
+            isHorizontalStrip
+              ? 'truncate max-w-[132px]'
+              : singleLine
+                ? 'truncate whitespace-nowrap'
+                : 'line-clamp-2'
           } ${isMatched ? 'line-through decoration-current/45' : ''}`}
         >
           {label}
@@ -967,7 +986,9 @@ export function ColoredChoiceChip({
         {isMatched && (
           <span
             style={{ color: color.text, borderColor: color.border }}
-            className="inline-flex shrink-0 items-center gap-0.5 rounded border bg-white/85 px-1 py-0.5 font-mono text-[9px] font-bold"
+            className={`inline-flex shrink-0 items-center gap-0.5 rounded border bg-white/85 font-mono font-bold ${
+              ultraCompact ? 'px-1 py-0 text-[8.5px] leading-tight' : 'px-1 py-0.5 text-[9px]'
+            }`}
           >
             {pinNumber !== undefined && <span>#{pinNumber}</span>}
             <Check className="h-2.5 w-2.5 stroke-[3]" />
@@ -996,7 +1017,9 @@ export function ColoredChoiceChip({
           <span
             data-callout-source={id}
             data-callout-side={side}
-            className={`block h-2.5 w-2.5 shrink-0 rounded-full border-[1.5px] border-white shadow-xs transition-transform ${
+            className={`block shrink-0 rounded-full border-[1.5px] border-white shadow-xs transition-transform ${
+              ultraCompact ? 'h-2 w-2' : 'h-2.5 w-2.5'
+            } ${
               isDragging || isSelected ? 'scale-125' : 'group-hover:scale-115'
             }`}
             style={{
