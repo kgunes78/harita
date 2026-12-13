@@ -58,6 +58,7 @@ import {
 import {
   buildCalloutColorMap,
   buildStrokeColorMap,
+  computeBalancedSideRailMetrics,
   computeMaxPerSideForMapHeight,
   distributeChoicesAroundMap,
   getCalloutColor,
@@ -398,6 +399,15 @@ export function AtlasModuleView({
         maxPerSide
       ),
     [sortedMapEntries, matchedIds, maxPerSide]
+  );
+
+  const leftRailMetrics = useMemo(
+    () => computeBalancedSideRailMetrics(leftEntries.length, measuredMapHeight),
+    [leftEntries.length, measuredMapHeight]
+  );
+  const rightRailMetrics = useMemo(
+    () => computeBalancedSideRailMetrics(rightEntries.length, measuredMapHeight),
+    [rightEntries.length, measuredMapHeight]
   );
 
   const entryColorById = useMemo(
@@ -1243,7 +1253,7 @@ export function AtlasModuleView({
                 <div
                   className={`grid grid-cols-1 gap-2.5 ${
                     mode === 'eslestirme' && !useMapOverlayChips
-                      ? 'items-center lg:grid-cols-[156px_minmax(0,1fr)_156px] xl:grid-cols-[168px_minmax(0,1fr)_168px]'
+                      ? 'items-stretch lg:grid-cols-[156px_minmax(0,1fr)_156px] xl:grid-cols-[168px_minmax(0,1fr)_168px]'
                       : mode === 'haritada-bul' || useMapOverlayChips
                         ? 'items-start lg:grid-cols-1'
                         : 'items-start lg:grid-cols-[minmax(0,1fr)_310px]'
@@ -1251,8 +1261,11 @@ export function AtlasModuleView({
                 >
                   {/* Left Colorful Choices Column (Desktop only — mobile uses unified tray below map) */}
                   {mode === 'eslestirme' && !useMapOverlayChips && (
-                    <aside className="hidden lg:block rounded-xl border border-slate-200 bg-white p-2 dark:border-slate-800 dark:bg-slate-900">
-                      <div className="mb-1.5 flex items-center justify-between border-b border-slate-100 pb-1.5 dark:border-slate-800">
+                    <aside
+                      data-testid="left-choice-rail"
+                      className="hidden lg:flex lg:flex-col h-full rounded-xl border border-slate-200 bg-white p-2 dark:border-slate-800 dark:bg-slate-900"
+                    >
+                      <div className="mb-1.5 flex shrink-0 items-center justify-between border-b border-slate-100 pb-1.5 dark:border-slate-800">
                         <h2 className="text-[11px] font-bold text-slate-900 dark:text-slate-100">
                           Seçenekler (Sol)
                         </h2>
@@ -1260,7 +1273,10 @@ export function AtlasModuleView({
                           {leftEntries.filter((e) => matchedIds.has(e.id)).length}/{leftEntries.length}
                         </span>
                       </div>
-                      <div className="grid grid-cols-2 gap-1 sm:grid-cols-3 lg:grid-cols-1">
+                      <div
+                        style={{ gap: `${leftRailMetrics.gapPx}px` }}
+                        className="flex flex-1 flex-col justify-evenly min-h-0"
+                      >
                         {leftEntries.map((entry, idx) => (
                           <ColoredChoiceChip
                             key={entry.id}
@@ -1273,6 +1289,9 @@ export function AtlasModuleView({
                             isDragging={draggingItemId === entry.id}
                             pinNumber={featurePinByEntryId[entry.id]}
                             disabled={sessionFinished}
+                            fillHeight
+                            maxHeightPx={leftRailMetrics.maxChipHeightPx}
+                            dense={leftRailMetrics.dense}
                             onPointerStart={startArmDrag}
                             onKeyboardActivate={handleListEntryClick}
                             onHoverChange={(id) =>
@@ -1285,7 +1304,13 @@ export function AtlasModuleView({
                   )}
 
                   {/* Center Interactive Map */}
-                  <div className="min-w-0 space-y-3 lg:self-center">
+                  <div
+                    className={
+                      mode === 'eslestirme' && !useMapOverlayChips
+                        ? 'min-w-0 space-y-3'
+                        : 'min-w-0 space-y-3 lg:self-center'
+                    }
+                  >
                     <div ref={mapMeasureRef} data-testid="map-measure-box">
                       <InteractiveAtlasMap
                         config={mapConfig}
@@ -1478,8 +1503,11 @@ export function AtlasModuleView({
 
                   {/* Right Colorful Choices Column (Desktop only — mobile uses unified tray below map) */}
                   {mode === 'eslestirme' && !useMapOverlayChips && (
-                    <aside className="hidden lg:block rounded-xl border border-slate-200 bg-white p-2 dark:border-slate-800 dark:bg-slate-900">
-                      <div className="mb-1.5 flex items-center justify-between border-b border-slate-100 pb-1.5 dark:border-slate-800">
+                    <aside
+                      data-testid="right-choice-rail"
+                      className="hidden lg:flex lg:flex-col h-full rounded-xl border border-slate-200 bg-white p-2 dark:border-slate-800 dark:bg-slate-900"
+                    >
+                      <div className="mb-1.5 flex shrink-0 items-center justify-between border-b border-slate-100 pb-1.5 dark:border-slate-800">
                         <h2 className="text-[11px] font-bold text-slate-900 dark:text-slate-100">
                           Seçenekler (Sağ)
                         </h2>
@@ -1487,7 +1515,10 @@ export function AtlasModuleView({
                           {rightEntries.filter((e) => matchedIds.has(e.id)).length}/{rightEntries.length}
                         </span>
                       </div>
-                      <div className="grid grid-cols-2 gap-1 sm:grid-cols-3 lg:grid-cols-1">
+                      <div
+                        style={{ gap: `${rightRailMetrics.gapPx}px` }}
+                        className="flex flex-1 flex-col justify-evenly min-h-0"
+                      >
                         {rightEntries.map((entry, idx) => (
                           <ColoredChoiceChip
                             key={entry.id}
@@ -1503,6 +1534,9 @@ export function AtlasModuleView({
                             isDragging={draggingItemId === entry.id}
                             pinNumber={featurePinByEntryId[entry.id]}
                             disabled={sessionFinished}
+                            fillHeight
+                            maxHeightPx={rightRailMetrics.maxChipHeightPx}
+                            dense={rightRailMetrics.dense}
                             onPointerStart={startArmDrag}
                             onKeyboardActivate={handleListEntryClick}
                             onHoverChange={(id) =>

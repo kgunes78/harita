@@ -840,6 +840,9 @@ interface ColoredChoiceChipProps {
   isDragging: boolean;
   pinNumber?: number;
   disabled?: boolean;
+  fillHeight?: boolean;
+  maxHeightPx?: number;
+  dense?: boolean;
   onPointerStart: (
     itemId: string,
     side: CalloutSide,
@@ -865,6 +868,9 @@ export function ColoredChoiceChip({
   isDragging,
   pinNumber,
   disabled = false,
+  fillHeight = false,
+  maxHeightPx,
+  dense = false,
   onPointerStart,
   onKeyboardActivate,
   onHoverChange,
@@ -872,6 +878,7 @@ export function ColoredChoiceChip({
   const isHorizontalStrip = side === 'top' || side === 'bottom';
   const isLeft = side === 'left';
   const isTop = side === 'top';
+  const stretchVertical = fillHeight && !isHorizontalStrip;
 
   const flexDirClass = isHorizontalStrip
     ? isTop
@@ -902,9 +909,18 @@ export function ColoredChoiceChip({
       }}
       onMouseEnter={() => onHoverChange?.(id)}
       onMouseLeave={() => onHoverChange?.(null)}
-      style={{ touchAction: 'none' }}
+      style={{
+        touchAction: 'none',
+        ...(stretchVertical && maxHeightPx
+          ? { maxHeight: `${maxHeightPx}px` }
+          : undefined),
+      }}
       className={`group relative flex items-center select-none rounded-md focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-sky-600 ${
-        isHorizontalStrip ? 'w-auto max-w-[170px]' : 'w-full'
+        isHorizontalStrip
+          ? 'w-auto max-w-[170px]'
+          : stretchVertical
+            ? 'w-full flex-1 min-h-0'
+            : 'w-full'
       } ${flexDirClass} ${
         isMatched
           ? 'cursor-default'
@@ -923,10 +939,14 @@ export function ColoredChoiceChip({
           color: color.text,
           opacity: isMatched ? 0.45 : 1,
         }}
-        className={`flex items-center justify-between gap-1 rounded-md border-[1.5px] text-left text-[11px] font-semibold shadow-xs transition-all duration-150 ${
+        className={`flex items-center justify-between gap-1 rounded-md border-[1.5px] text-left font-semibold shadow-xs transition-all duration-150 ${
+          dense ? 'text-[11px]' : 'text-[11px] xl:text-xs'
+        } ${
           isHorizontalStrip
             ? 'px-2 py-1'
-            : 'flex-1 min-w-0 px-2 py-1'
+            : stretchVertical
+              ? `flex-1 h-full min-w-0 px-2 ${dense ? 'py-0.5' : 'py-1'}`
+              : 'flex-1 min-w-0 px-2 py-1'
         } ${
           isMatched
             ? 'border-dashed group-hover:opacity-85'

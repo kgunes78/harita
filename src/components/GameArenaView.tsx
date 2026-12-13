@@ -38,6 +38,7 @@ import { isPerfectMatchingSuccess } from '../utils/celebration';
 import {
   buildCalloutColorMap,
   buildStrokeColorMap,
+  computeBalancedSideRailMetrics,
   computeMaxPerSideForMapHeight,
   distributeChoicesAroundMap,
   getCalloutColor,
@@ -303,6 +304,15 @@ export function GameArenaView({
         maxPerSide
       ),
     [alphabeticalSidebarRivers, matchedIds, maxPerSide]
+  );
+
+  const leftRailMetrics = useMemo(
+    () => computeBalancedSideRailMetrics(leftRivers.length, measuredMapHeight),
+    [leftRivers.length, measuredMapHeight]
+  );
+  const rightRailMetrics = useMemo(
+    () => computeBalancedSideRailMetrics(rightRivers.length, measuredMapHeight),
+    [rightRivers.length, measuredMapHeight]
   );
 
   const riverColorById = useMemo(
@@ -1054,7 +1064,7 @@ export function GameArenaView({
             <div
               className={`grid grid-cols-1 gap-2.5 ${
                 mode === 'eslestirme' && !useMapOverlayChips
-                  ? 'items-center lg:grid-cols-[156px_minmax(0,1fr)_156px] xl:grid-cols-[168px_minmax(0,1fr)_168px]'
+                  ? 'items-stretch lg:grid-cols-[156px_minmax(0,1fr)_156px] xl:grid-cols-[168px_minmax(0,1fr)_168px]'
                   : mode === 'kesif' || mode === 'duzenle'
                     ? 'items-start lg:grid-cols-[minmax(0,1fr)_340px]'
                     : 'items-start lg:grid-cols-1'
@@ -1062,8 +1072,11 @@ export function GameArenaView({
             >
               {/* Left River Column (Desktop only — mobile uses unified tray below map) */}
               {mode === 'eslestirme' && !useMapOverlayChips && (
-                <aside className="hidden lg:block rounded-xl border border-slate-200 bg-white p-2 dark:border-slate-800 dark:bg-slate-900">
-                  <div className="mb-1.5 flex items-center justify-between border-b border-slate-100 pb-1.5 dark:border-slate-800">
+                <aside
+                  data-testid="left-choice-rail"
+                  className="hidden lg:flex lg:flex-col h-full rounded-xl border border-slate-200 bg-white p-2 dark:border-slate-800 dark:bg-slate-900"
+                >
+                  <div className="mb-1.5 flex shrink-0 items-center justify-between border-b border-slate-100 pb-1.5 dark:border-slate-800">
                     <h2 className="text-[11px] font-bold text-slate-900 dark:text-slate-100">
                       Akarsular (Sol)
                     </h2>
@@ -1071,7 +1084,10 @@ export function GameArenaView({
                       {leftRivers.filter((r) => matchedIds.has(r.id)).length}/{leftRivers.length}
                     </span>
                   </div>
-                  <div className="grid grid-cols-2 gap-1 sm:grid-cols-3 lg:grid-cols-1">
+                  <div
+                    style={{ gap: `${leftRailMetrics.gapPx}px` }}
+                    className="flex flex-1 flex-col justify-evenly min-h-0"
+                  >
                     {leftRivers.map((river, idx) => (
                       <ColoredChoiceChip
                         key={river.id}
@@ -1083,6 +1099,9 @@ export function GameArenaView({
                         isSelected={selectedRiverId === river.id}
                         isDragging={draggingItemId === river.id}
                         pinNumber={river.pinNumber}
+                        fillHeight
+                        maxHeightPx={leftRailMetrics.maxChipHeightPx}
+                        dense={leftRailMetrics.dense}
                         onPointerStart={startArmDrag}
                         onKeyboardActivate={handleSidebarRiverClick}
                         onHoverChange={(id) =>
@@ -1095,7 +1114,13 @@ export function GameArenaView({
               )}
 
               {/* Center Interactive Map Stage */}
-              <div className="min-w-0 space-y-3 lg:self-center">
+              <div
+                className={
+                  mode === 'eslestirme' && !useMapOverlayChips
+                    ? 'min-w-0 space-y-3'
+                    : 'min-w-0 space-y-3 lg:self-center'
+                }
+              >
                 <div ref={mapMeasureRef} data-testid="map-measure-box">
                   <TurkeyRiverMap
                     allRivers={rivers}
@@ -1278,8 +1303,11 @@ export function GameArenaView({
 
               {/* Right River Column (Desktop only — mobile uses unified tray below map) */}
               {mode === 'eslestirme' && !useMapOverlayChips && (
-                <aside className="hidden lg:block rounded-xl border border-slate-200 bg-white p-2 dark:border-slate-800 dark:bg-slate-900">
-                  <div className="mb-1.5 flex items-center justify-between border-b border-slate-100 pb-1.5 dark:border-slate-800">
+                <aside
+                  data-testid="right-choice-rail"
+                  className="hidden lg:flex lg:flex-col h-full rounded-xl border border-slate-200 bg-white p-2 dark:border-slate-800 dark:bg-slate-900"
+                >
+                  <div className="mb-1.5 flex shrink-0 items-center justify-between border-b border-slate-100 pb-1.5 dark:border-slate-800">
                     <h2 className="text-[11px] font-bold text-slate-900 dark:text-slate-100">
                       Akarsular (Sağ)
                     </h2>
@@ -1287,7 +1315,10 @@ export function GameArenaView({
                       {rightRivers.filter((r) => matchedIds.has(r.id)).length}/{rightRivers.length}
                     </span>
                   </div>
-                  <div className="grid grid-cols-2 gap-1 sm:grid-cols-3 lg:grid-cols-1">
+                  <div
+                    style={{ gap: `${rightRailMetrics.gapPx}px` }}
+                    className="flex flex-1 flex-col justify-evenly min-h-0"
+                  >
                     {rightRivers.map((river, idx) => (
                       <ColoredChoiceChip
                         key={river.id}
@@ -1299,6 +1330,9 @@ export function GameArenaView({
                         isSelected={selectedRiverId === river.id}
                         isDragging={draggingItemId === river.id}
                         pinNumber={river.pinNumber}
+                        fillHeight
+                        maxHeightPx={rightRailMetrics.maxChipHeightPx}
+                        dense={rightRailMetrics.dense}
                         onPointerStart={startArmDrag}
                         onKeyboardActivate={handleSidebarRiverClick}
                         onHoverChange={(id) =>

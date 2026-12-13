@@ -296,6 +296,49 @@ export function distributeChoicesAroundMap<T>(
   };
 }
 
+export interface SideRailMetrics {
+  /** Compact mode for dense rails (>14 items per side) */
+  dense: boolean;
+  /** Vertical gap in pixels between chips */
+  gapPx: number;
+  /** Maximum height per chip so sparse filtered rails stay tasteful while standard rails fill 100% height */
+  maxChipHeightPx: number;
+}
+
+/**
+ * Computes balanced vertical sizing metrics for a side choice column so the left and right
+ * rails span the full map height evenly without leaving vertical whitespace gaps.
+ */
+export function computeBalancedSideRailMetrics(
+  itemCount: number,
+  mapHeightPx: number
+): SideRailMetrics {
+  const safeCount = Math.max(1, itemCount);
+  const effectiveHeight =
+    Number.isFinite(mapHeightPx) && mapHeightPx > 120 ? mapHeightPx : 560;
+  const available = Math.max(120, effectiveHeight - SIDE_ASIDE_CHROME_PX);
+
+  if (safeCount > 16) {
+    return {
+      dense: true,
+      gapPx: 3,
+      maxChipHeightPx: Math.max(26, Math.ceil(available / safeCount)),
+    };
+  }
+  if (safeCount > 10) {
+    return {
+      dense: false,
+      gapPx: 4,
+      maxChipHeightPx: Math.max(36, Math.min(72, Math.ceil(available / safeCount))),
+    };
+  }
+  return {
+    dense: false,
+    gapPx: 6,
+    maxChipHeightPx: Math.max(48, Math.min(92, Math.ceil(available / safeCount))),
+  };
+}
+
 /**
  * Builds a clean cartographic cubic Bézier arm starting out of the chip's
  * map-facing pin handle (left/right/top/bottom) before smoothly leading into the target pin on the map.

@@ -204,3 +204,23 @@ test('computeMaxPerSideForMapHeight keeps all items on sides when they fit and s
   assert.ok(capShort < 11, `expected fewer than 11 per side on 360px map, got ${capShort}`);
 });
 
+test('computeBalancedSideRailMetrics fills full vertical height cleanly across sparse and dense modules', async () => {
+  const { computeBalancedSideRailMetrics } = await import('./calloutPalette');
+
+  const sparse = computeBalancedSideRailMetrics(6, 560);
+  assert.equal(sparse.dense, false);
+  assert.equal(sparse.gapPx, 6);
+  assert.ok(sparse.maxChipHeightPx >= 80 && sparse.maxChipHeightPx <= 92);
+
+  const medium = computeBalancedSideRailMetrics(15, 640);
+  assert.equal(medium.dense, false);
+  assert.equal(medium.gapPx, 4);
+  assert.ok(medium.maxChipHeightPx >= 36 && medium.maxChipHeightPx <= 72);
+
+  const dense = computeBalancedSideRailMetrics(20, 600);
+  assert.equal(dense.dense, true);
+  assert.equal(dense.gapPx, 3);
+  assert.ok(dense.maxChipHeightPx >= 26);
+});
+
+
