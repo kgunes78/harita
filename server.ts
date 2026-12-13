@@ -7,8 +7,19 @@ import { fileURLToPath } from 'node:url';
 import { createServer as createViteServer } from 'vite';
 import { createAdminAuthManager } from './src/utils/adminServerAuth.ts';
 import {
+  base64ToBytes,
+  bytesToBase64,
+  computeMediaIdFromBytes,
+  decodeAndVerifyImageDataUri,
+  detectImageMimeFromBytes,
+  externalizeSiteStateMedia,
+  isValidMediaId,
+  MAX_MEDIA_IMAGE_BYTES,
+  MEDIA_URL_PREFIX,
   sanitizeLiveSiteState,
   type LiveSiteState,
+  type StoredMediaRecord,
+  type SupportedMediaMime,
 } from './src/utils/siteStateSync.ts';
 
 const __filename = fileURLToPath(import.meta.url);
@@ -17,8 +28,51 @@ const __dirname = path.dirname(__filename);
 const PORT = Number(process.env.PORT || 3000);
 const isProduction = process.env.NODE_ENV === 'production';
 const LOCAL_SITE_STATE_FILE = path.resolve(__dirname, '.local-site-state.json');
+const LOCAL_MEDIA_DIR = path.resolve(__dirname, '.local-media');
 
 const adminAuth = createAdminAuthManager();
+
+function resolveConfinedMediaPath(id: string): string | null {
+  if (!isValidMediaId(id)) return null;
+  const resolved = path.resolve(LOCAL_MEDIA_DIR, `${id}.json`);
+  if (!resolved.startsWith(LOCAL_MEDIA_DIR + path.sep)) return null;
+  return resolved;
+}
+
+async function persistLocalMedia(
+  bytes: Uint8Array,
+  mime: SupportedMediaMime,
+  base64: string
+): Promise<{ id: string; url: string }> {
+  const id = await computeMediaIdFromBytes(bytes);
+  const filePath = resolveConfinedMediaPath(id);
+  if (!filePath) {
+    throw new Error('Invalid media identifier');
+  }
+  fs.mkdirSync(LOCAL_MEDIA_DIR, { recursive: true });
+  const record: StoredMediaRecord = { mime, base64 };
+  const tempPath = `${filePath}.tmp`;
+  fs.writeFileSync(tempPath, JSON.stringify(record), 'utf8');
+  fs.renameSync(tempPath, filePath);
+  return { id, url: `${MEDIA_URL_PREFIX}${id}` };
+}
+
+function readLocalMedia(id: string): { mime: SupportedMediaMime; bytes: Uint8Array } | null {
+  const filePath = resolveConfinedMediaPath(id);
+  if (!filePath || !fs.existsSync(filePath)) return null;
+  try {
+    const raw = fs.readFileSync(filePath, 'utf8');
+    const parsed = JSON.parse(raw) as Partial<StoredMediaRecord>;
+    if (!parsed || typeof parsed.base64 !== 'string') return null;
+    const bytes = base64ToBytes(parsed.base64);
+    if (!bytes) return null;
+    const detectedMime = detectImageMimeFromBytes(bytes);
+    if (!detectedMime) return null;
+    return { mime: detectedMime, bytes };
+  } catch {
+    return null;
+  }
+}
 
 function readLocalSiteState(): LiveSiteState | null {
   try {
@@ -63,8 +117,87 @@ async function startServer() {
   });
 
   app.use('/api/site-state', express.json({ limit: '8mb' }), (_req: Request, res: Response, next) => {
-    res.setHeader('Cache-Control', 'no-store');
+    res.setHeader('Cache-Control', 'no-store, no-cache, must-revalidate');
+    res.setHeader('Pragma', 'no-cache');
     next();
+  });
+
+  app.post(
+    '/api/media',
+    express.json({ limit: '6mb' }),
+    express.raw({ type: 'image/*', limit: '4mb' }),
+    async (req: Request, res: Response) => {
+      res.setHeader('Cache-Control', 'no-store');
+      const token = extractBearerToken(req);
+      const verification = adminAuth.verifyToken(token);
+      if (!verification.authenticated) {
+        res.status(401).json({
+          errorCode: 'unauthorized',
+          message: 'Yönetici oturumu geçersiz veya süresi dolmuş.',
+        });
+        return;
+      }
+
+      let decoded: { mime: SupportedMediaMime; bytes: Uint8Array; base64: string } | null = null;
+      if (Buffer.isBuffer(req.body)) {
+        if (req.body.byteLength > MAX_MEDIA_IMAGE_BYTES) {
+          res.status(413).json({
+            errorCode: 'payload_too_large',
+            message: 'Görsel boyutu sınırı (4 MB) aşıldı.',
+          });
+          return;
+        }
+        const bytes = new Uint8Array(req.body.buffer, req.body.byteOffset, req.body.byteLength);
+        const mime = detectImageMimeFromBytes(bytes);
+        if (mime) {
+          decoded = { mime, bytes, base64: bytesToBase64(bytes) };
+        }
+      } else if (req.body && typeof req.body === 'object' && typeof (req.body as { dataUrl?: unknown }).dataUrl === 'string') {
+        decoded = decodeAndVerifyImageDataUri((req.body as { dataUrl: string }).dataUrl);
+      }
+
+      if (!decoded) {
+        res.status(400).json({
+          errorCode: 'invalid_image',
+          message: 'Yalnızca geçerli JPG, PNG, WebP veya GIF görseller yüklenebilir.',
+        });
+        return;
+      }
+
+      try {
+        const saved = await persistLocalMedia(decoded.bytes, decoded.mime, decoded.base64);
+        res.status(201).json({
+          ok: true,
+          id: saved.id,
+          url: saved.url,
+          mime: decoded.mime,
+          byteLength: decoded.bytes.byteLength,
+        });
+      } catch {
+        res.status(500).json({
+          errorCode: 'write_failed',
+          message: 'Görsel kaydedilirken sunucu hatası oluştu.',
+        });
+      }
+    }
+  );
+
+  app.get('/api/media/:id', (req: Request, res: Response) => {
+    const id = req.params.id ?? '';
+    if (!isValidMediaId(id)) {
+      res.status(400).json({ errorCode: 'invalid_media_id', message: 'Geçersiz görsel kimliği.' });
+      return;
+    }
+    const media = readLocalMedia(id);
+    if (!media) {
+      res.status(404).json({ errorCode: 'not_found', message: 'Görsel bulunamadı.' });
+      return;
+    }
+    res.setHeader('Content-Type', media.mime);
+    res.setHeader('Cache-Control', 'public, max-age=31536000, immutable');
+    res.setHeader('X-Content-Type-Options', 'nosniff');
+    res.setHeader('Content-Security-Policy', "default-src 'none'");
+    res.status(200).send(Buffer.from(media.bytes));
   });
 
   app.get('/api/site-state', (_req: Request, res: Response) => {
@@ -76,7 +209,7 @@ async function startServer() {
     });
   });
 
-  app.put('/api/site-state', (req: Request, res: Response) => {
+  app.put('/api/site-state', async (req: Request, res: Response) => {
     const token = extractBearerToken(req);
     const verification = adminAuth.verifyToken(token);
     if (!verification.authenticated) {
@@ -110,12 +243,19 @@ async function startServer() {
     }
 
     try {
-      writeLocalSiteState(sanitized);
+      const compactState = await externalizeSiteStateMedia(
+        sanitized,
+        async (bytes, mime, base64) => {
+          const saved = await persistLocalMedia(bytes, mime, base64);
+          return saved.url;
+        }
+      );
+      writeLocalSiteState(compactState);
       res.status(200).json({
         ok: true,
         configured: true,
-        updatedAtIso: sanitized.updatedAtIso,
-        state: sanitized,
+        updatedAtIso: compactState.updatedAtIso,
+        state: compactState,
       });
     } catch {
       res.status(500).json({

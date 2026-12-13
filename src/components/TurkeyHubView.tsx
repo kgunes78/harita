@@ -10,9 +10,11 @@ import {
 import type { AtlasModuleData, AtlasModuleId, UserProgress } from '../types/geography';
 import { ATLAS_MODULES } from '../data/atlasModules';
 import { getPastelButtonToken } from '../utils/pastelButtons';
+import type { ImageOverrideMap } from '../utils/textOverrides';
 
 interface TurkeyHubViewProps {
   modules?: AtlasModuleData[];
+  imageOverrides?: ImageOverrideMap;
   progress?: UserProgress;
   onOpenAtlasModule: (moduleId: AtlasModuleId) => void;
 }
@@ -29,6 +31,7 @@ const TURKEY_MODULE_ICONS: Partial<Record<AtlasModuleId, typeof Waves>> = {
 
 export function TurkeyHubView({
   modules = ATLAS_MODULES,
+  imageOverrides = {},
   onOpenAtlasModule,
 }: TurkeyHubViewProps) {
   const turkeyModules = modules.filter((m) => m.scope === 'turkiye');
@@ -86,9 +89,10 @@ export function TurkeyHubView({
                 <div className="w-full">
                   <div className="relative h-36 w-full overflow-hidden border-b border-slate-300 bg-slate-100 dark:border-slate-600 dark:bg-slate-800">
                     <img
-                      src={mod.coverImage}
+                      src={imageOverrides[`img::module:${mod.id}:cover`]?.src ?? mod.coverImage}
                       alt={mod.title}
                       data-image-key={`module:${mod.id}:cover`}
+                      data-image-orig={mod.coverImage}
                       data-image-label={`${mod.title} Kapak Görseli`}
                       referrerPolicy="no-referrer"
                       className="h-full w-full object-cover transition-transform duration-300 group-hover:scale-105"

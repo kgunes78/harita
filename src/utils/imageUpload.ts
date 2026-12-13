@@ -52,7 +52,7 @@ export async function readAndOptimizeUploadedImage(
     return { ok: true, dataUrl: rawDataUrl };
   }
 
-  // Downscale large images via offscreen canvas so localStorage stays fast & safe
+  // Downscale large images via offscreen canvas so uploads stay fast & crisp
   try {
     const img = await new Promise<HTMLImageElement>((resolve, reject) => {
       const el = new Image();
@@ -89,8 +89,8 @@ export async function readAndOptimizeUploadedImage(
       outputMime === 'image/jpeg' ? 0.84 : undefined
     );
     // If PNG is still large, fall back to JPEG compression
-    if (compressed.length > 750_000 && outputMime === 'image/png') {
-      compressed = canvas.toDataURL('image/jpeg', 0.82);
+    if (compressed.length > 550_000 && outputMime === 'image/png') {
+      compressed = canvas.toDataURL('image/jpeg', 0.84);
     }
 
     if (!isSafeImageSrc(compressed)) {
@@ -99,5 +99,87 @@ export async function readAndOptimizeUploadedImage(
     return { ok: true, dataUrl: compressed };
   } catch {
     return { ok: true, dataUrl: rawDataUrl };
+  }
+}
+
+export type UploadAdminImageResult =
+  | { ok: true; src: string; storedOnServer: boolean }
+  | { ok: false; error: string };
+
+/**
+ * Optimizes an uploaded image and persists it to the backend media endpoint
+ * (`/api/media`), returning a lightweight permanent `/api/media/<id>` URL so
+ * site-state JSON and browser localStorage never bloat or hit quota limits.
+ */
+export async function uploadAdminImage(
+  file: File,
+  adminToken: string | null
+): Promise<UploadAdminImageResult> {
+  const optimized = await readAndOptimizeUploadedImage(file);
+  if (!optimized.ok) {
+    return optimized;
+  }
+
+  if (!adminToken) {
+    return {
+      ok: true,
+      src: optimized.dataUrl,
+      storedOnServer: false,
+    };
+  }
+
+  try {
+    const res = await fetch('/api/media', {
+      method: 'POST',
+      headers: {
+        'Content-Type': 'application/json',
+        Authorization: `Bearer ${adminToken}`,
+      },
+      body: JSON.stringify({ dataUrl: optimized.dataUrl }),
+    });
+
+    const data = (await res.json().catch(() => ({}))) as {
+      ok?: boolean;
+      url?: string;
+      errorCode?: string;
+      message?: string;
+    };
+
+    if (res.ok && data.ok && typeof data.url === 'string' && isSafeImageSrc(data.url)) {
+      return {
+        ok: true,
+        src: data.url,
+        storedOnServer: true,
+      };
+    }
+
+    if (res.status === 401) {
+      return {
+        ok: false,
+        error:
+          data.message ??
+          'Yönetici oturumunuzun süresi dolmuş. Lütfen Admin Panelinden tekrar giriş yapın.',
+      };
+    }
+
+    if (res.status === 413 || res.status === 400) {
+      return {
+        ok: false,
+        error: data.message ?? 'Görsel sunucu tarafından kabul edilmedi.',
+      };
+    }
+
+    // Fallback to inline compressed data URL if KV media storage isn't configured (503)
+    return {
+      ok: true,
+      src: optimized.dataUrl,
+      storedOnServer: false,
+    };
+  } catch {
+    return {
+      ok: true,
+      src: optimized.dataUrl,
+      storedOnServer: false,
+    };
   }
 }

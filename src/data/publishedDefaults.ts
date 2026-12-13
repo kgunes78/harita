@@ -9,11 +9,12 @@ import type { AtlasCatalogOverridesMap } from '../utils/mapCatalogOverrides';
 type NonRiverAtlasModuleId = Exclude<BuiltInAtlasModuleId, 'turkiye-akarsulari'>;
 
 /**
- * Published default overrides exported from Admin Panel on 2026-12-13T07:20:00.000Z.
- * Baked into source defaults so every fresh visitor sees the updated maps,
- * cover images, texts, catalog exclusions, and layout without relying on browser localStorage.
+ * Published default overrides baked into source defaults so every fresh visitor
+ * sees the built-in maps, cover images, texts, catalog exclusions, and layout.
+ * Keep this version anchored to a real historical baseline (never a future date)
+ * so live Admin Panel saves in Cloudflare KV always take precedence.
  */
-export const PUBLISHED_DEFAULTS_VERSION = "2026-12-13T07:20:00.000Z";
+export const PUBLISHED_DEFAULTS_VERSION = "2025-01-01T00:00:00.000Z";
 
 export const PUBLISHED_DEFAULT_ATLAS_CATALOG_OVERRIDES: AtlasCatalogOverridesMap = {
   "dunya-akarsulari": {

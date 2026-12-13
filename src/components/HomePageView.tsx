@@ -1,4 +1,4 @@
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
 import {
   ArrowRight,
   Compass,
@@ -16,9 +16,11 @@ import {
   getPastelButtonClass,
   getPastelButtonToken,
 } from '../utils/pastelButtons';
+import type { ImageOverrideMap } from '../utils/textOverrides';
 
 interface HomePageViewProps {
   modules?: AtlasModuleData[];
+  imageOverrides?: ImageOverrideMap;
   onOpenAtlasModule: (moduleId: AtlasModuleId) => void;
   onNavigateTab: (tab: PlatformTab) => void;
 }
@@ -43,10 +45,23 @@ const HOME_MODULE_ICONS: Partial<Record<AtlasModuleId, typeof Waves>> = {
 
 export function HomePageView({
   modules = ATLAS_MODULES,
+  imageOverrides = {},
   onOpenAtlasModule,
   onNavigateTab,
 }: HomePageViewProps) {
+  const defaultHeroSrc = '/assets/covers/home-hero-cover.jpg';
+  const defaultTurkeySrc = '/assets/aistudio/image_1a02e57b.png';
+  const defaultWorldSrc = '/src/assets/images/world_atlas_landforms_1795893175242.jpg';
+
+  const heroSrc = imageOverrides['img::home:hero-cover']?.src ?? defaultHeroSrc;
+  const turkeyCoverSrc = imageOverrides['img::home:turkey-cover']?.src ?? defaultTurkeySrc;
+  const worldCoverSrc = imageOverrides['img::home:world-cover']?.src ?? defaultWorldSrc;
+
   const [heroImgFailed, setHeroImgFailed] = useState(false);
+  useEffect(() => {
+    setHeroImgFailed(false);
+  }, [heroSrc]);
+
   const turkeyModules = modules.filter((m) => m.scope === 'turkiye');
   const worldModules = modules.filter((m) => m.scope === 'dunya');
 
@@ -109,9 +124,10 @@ export function HomePageView({
         >
           {!heroImgFailed ? (
             <img
-              src="/assets/covers/home-hero-cover.jpg"
+              src={heroSrc}
               alt="Türkiye ve Dünya fiziki coğrafyasını yansıtan dağlar, göller ve kıyı vadileri"
               data-image-key="home:hero-cover"
+              data-image-orig={defaultHeroSrc}
               data-image-label="Anasayfa Kapak Görseli"
               referrerPolicy="no-referrer"
               onError={() => setHeroImgFailed(true)}
@@ -158,9 +174,10 @@ export function HomePageView({
             className="group relative h-48 w-full overflow-hidden border-b border-slate-300 text-left cursor-pointer focus-visible:outline-2 focus-visible:outline-offset-[-2px] focus-visible:outline-sky-500 dark:border-slate-600"
           >
             <img
-              src="/assets/aistudio/image_1a02e57b.png"
+              src={turkeyCoverSrc}
               alt="Kapadokya peri bacaları, karlı Erciyes Dağı ve sıcak hava balonu — Türkiye Coğrafyası"
               data-image-key="home:turkey-cover"
+              data-image-orig={defaultTurkeySrc}
               data-image-label="Türkiye Coğrafyası Kart Görseli"
               referrerPolicy="no-referrer"
               className="h-full w-full object-cover object-[50%_38%] transition-transform duration-300 group-hover:scale-105"
@@ -217,9 +234,10 @@ export function HomePageView({
             className="group relative h-48 w-full overflow-hidden border-b border-slate-300 text-left cursor-pointer focus-visible:outline-2 focus-visible:outline-offset-[-2px] focus-visible:outline-emerald-500 dark:border-slate-600"
           >
             <img
-              src="/src/assets/images/world_atlas_landforms_1795893175242.jpg"
+              src={worldCoverSrc}
               alt="Dünya fiziki ve siyasi coğrafyası önizlemesi"
               data-image-key="home:world-cover"
+              data-image-orig={defaultWorldSrc}
               data-image-label="Dünya Coğrafyası Kart Görseli"
               className="h-full w-full object-cover transition-transform duration-300 group-hover:scale-105"
             />

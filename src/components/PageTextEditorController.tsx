@@ -23,10 +23,12 @@ import {
   type ImageOverrideMap,
   type TextOverrideMap,
 } from '../utils/textOverrides';
-import { readAndOptimizeUploadedImage } from '../utils/imageUpload';
+import { uploadAdminImage } from '../utils/imageUpload';
+import type { LiveSyncPublishResult } from '../utils/siteStateSync';
 
 interface PageTextEditorControllerProps {
   isEditMode: boolean;
+  adminToken?: string | null;
   scopeKey: string;
   overrides: TextOverrideMap;
   hiddenBlocks: HiddenBlockMap;
@@ -35,8 +37,12 @@ interface PageTextEditorControllerProps {
   onOpenAdminPanel?: () => void;
   onSaveOverride: (key: string, nextValue: string) => void;
   onRemoveOverride: (key: string) => void;
-  onSaveImageOverride: (key: string, src: string, label?: string) => void;
-  onRemoveImageOverride: (key: string) => void;
+  onSaveImageOverride: (
+    key: string,
+    src: string,
+    label?: string
+  ) => Promise<LiveSyncPublishResult> | void;
+  onRemoveImageOverride: (key: string) => Promise<LiveSyncPublishResult> | void;
   onHideBlock: (key: string, label: string) => void;
   onRestoreBlock: (key: string) => void;
   onResetAll: () => void;
@@ -173,6 +179,7 @@ function findEditableImageForTarget(target: HTMLElement): HTMLImageElement | nul
 
 export function PageTextEditorController({
   isEditMode,
+  adminToken = null,
   scopeKey,
   overrides,
   hiddenBlocks,
@@ -192,6 +199,7 @@ export function PageTextEditorController({
     useState<ActiveImageEditorState | null>(null);
   const [imageError, setImageError] = useState<string | null>(null);
   const [imageUploading, setImageUploading] = useState(false);
+  const [imageSaving, setImageSaving] = useState(false);
   const [confirmResetAll, setConfirmResetAll] = useState(false);
   const [showHiddenDrawer, setShowHiddenDrawer] = useState(false);
   const textareaRef = useRef<HTMLTextAreaElement | null>(null);
@@ -307,33 +315,35 @@ export function PageTextEditorController({
         // 3. Track replaceable images
         if (isEditableImageCandidate(el)) {
           const liveSrc = el.getAttribute('src') ?? '';
-          let origSrc = el.dataset.imageEditOrig;
-          let imgKey = el.dataset.imageEditKey;
+          const explicitKey = el.dataset.imageKey?.trim();
+          const declaredOrigSrc = el.dataset.imageOrig?.trim();
+          let origSrc = declaredOrigSrc || el.dataset.imageEditOrig;
+          let imgKey = explicitKey ? `img::${explicitKey}` : el.dataset.imageEditKey;
 
-          if (imgKey && origSrc) {
+          if (!explicitKey && imgKey && origSrc) {
             const expectedOverride = currentImages[imgKey]?.src;
+            const appliedSrc = el.dataset.imageEditAppliedSrc;
             const sameLogicalImg =
               normalizeImageSourceForKey(liveSrc) ===
                 normalizeImageSourceForKey(origSrc) ||
+              (appliedSrc !== undefined && liveSrc === appliedSrc) ||
               (expectedOverride !== undefined && liveSrc === expectedOverride);
             if (!sameLogicalImg) {
               origSrc = undefined;
               imgKey = undefined;
+              delete el.dataset.imageEditAppliedSrc;
             }
           }
 
           if (!origSrc) {
             origSrc = liveSrc;
-            el.dataset.imageEditOrig = origSrc;
           }
+          el.dataset.imageEditOrig = origSrc;
 
           if (!imgKey) {
-            const explicitKey = el.dataset.imageKey?.trim();
-            imgKey = explicitKey
-              ? `img::${explicitKey}`
-              : buildImageOverrideKey(origSrc);
-            el.dataset.imageEditKey = imgKey;
+            imgKey = buildImageOverrideKey(origSrc);
           }
+          el.dataset.imageEditKey = imgKey;
 
           const imgLabel =
             el.dataset.imageLabel?.trim() ||
@@ -351,11 +361,13 @@ export function PageTextEditorController({
             if (el.getAttribute('src') !== savedImg.src) {
               el.setAttribute('src', savedImg.src);
             }
+            el.dataset.imageEditAppliedSrc = savedImg.src;
             el.dataset.imageEdited = 'true';
           } else {
             if (el.getAttribute('src') !== origSrc) {
               el.setAttribute('src', origSrc);
             }
+            delete el.dataset.imageEditAppliedSrc;
             delete el.dataset.imageEdited;
           }
 
@@ -611,11 +623,17 @@ export function PageTextEditorController({
     setActiveImageEditor(null);
   };
 
-  const handleSaveImage = () => {
-    if (!activeImageEditor) return;
+  const handleSaveImage = async () => {
+    if (!activeImageEditor || imageSaving) return;
     const trimmed = activeImageEditor.draftSrc.trim();
     if (!trimmed || trimmed === activeImageEditor.originalSrc) {
-      onRemoveImageOverride(activeImageEditor.key);
+      setImageSaving(true);
+      const syncRes = await onRemoveImageOverride(activeImageEditor.key);
+      setImageSaving(false);
+      if (syncRes && !syncRes.ok) {
+        setImageError(syncRes.message);
+        return;
+      }
       setActiveImageEditor(null);
       setImageError(null);
       return;
@@ -626,7 +644,18 @@ export function PageTextEditorController({
       );
       return;
     }
-    onSaveImageOverride(activeImageEditor.key, trimmed, activeImageEditor.label);
+    setImageSaving(true);
+    setImageError(null);
+    const syncRes = await onSaveImageOverride(
+      activeImageEditor.key,
+      trimmed,
+      activeImageEditor.label
+    );
+    setImageSaving(false);
+    if (syncRes && !syncRes.ok) {
+      setImageError(syncRes.message);
+      return;
+    }
     setActiveImageEditor(null);
     setImageError(null);
   };
@@ -635,14 +664,14 @@ export function PageTextEditorController({
     if (!file || !activeImageEditor) return;
     setImageError(null);
     setImageUploading(true);
-    const result = await readAndOptimizeUploadedImage(file);
+    const result = await uploadAdminImage(file, adminToken);
     setImageUploading(false);
     if (!result.ok) {
       setImageError(result.error);
       return;
     }
     setActiveImageEditor((prev) =>
-      prev ? { ...prev, draftSrc: result.dataUrl } : null
+      prev ? { ...prev, draftSrc: result.src } : null
     );
   };
 
@@ -1098,11 +1127,12 @@ export function PageTextEditorController({
               </button>
               <button
                 type="button"
-                onClick={handleSaveImage}
-                className="inline-flex items-center gap-1 rounded-lg bg-emerald-600 px-3.5 py-1.5 text-xs font-semibold text-white hover:bg-emerald-700 cursor-pointer"
+                disabled={imageUploading || imageSaving}
+                onClick={() => void handleSaveImage()}
+                className="inline-flex items-center gap-1 rounded-lg bg-emerald-600 px-3.5 py-1.5 text-xs font-semibold text-white hover:bg-emerald-700 disabled:opacity-60 cursor-pointer"
               >
                 <Check className="h-3.5 w-3.5" />
-                <span>Resmi Kaydet</span>
+                <span>{imageSaving ? 'Kaydediliyor...' : 'Resmi Kaydet'}</span>
               </button>
             </div>
           </div>

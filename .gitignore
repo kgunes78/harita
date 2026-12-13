@@ -9,3 +9,4 @@ coverage/
 .wrangler/
 .playwright-cli/
 .local-site-state.json
+.local-media/

@@ -97,8 +97,10 @@ import {
   parseCustomAtlasEdits,
 } from './utils/atlasMapEngine';
 import {
+  LIVE_SYNC_CONFIRMED_AT_STORAGE_KEY,
   isPreviewHostname,
   shouldApplyRemoteSiteState,
+  type LiveSiteState,
   type LiveSiteStateApiResponse,
   type LiveSyncPublishResult,
 } from './utils/siteStateSync';
@@ -180,6 +182,10 @@ export default function App() {
   const [atlasEditsDirtyTick, setAtlasEditsDirtyTick] = useState(0);
   const hasHydratedRemoteRef = useRef(false);
   const skipAutoSyncSnapshotRef = useRef<string | null>(null);
+  const syncInFlightRef = useRef(false);
+  const queuedSyncPayloadRef = useRef<Record<string, unknown> | null>(null);
+  const queuedSyncResolversRef = useRef<Array<(res: LiveSyncPublishResult) => void>>([]);
+  const imageOverridesRef = useRef<ImageOverrideMap>({});
 
   const scrollAppToTop = useCallback(() => {
     if (mobileLandscape.isAutoRotatedLandscape && shellRef.current) {
@@ -626,6 +632,7 @@ export default function App() {
   }, [hiddenBlocks]);
 
   useEffect(() => {
+    imageOverridesRef.current = imageOverrides;
     try {
       window.localStorage.setItem(
         IMAGE_OVERRIDES_STORAGE_KEY,
@@ -665,9 +672,9 @@ export default function App() {
     atlasEditsDirtyTick,
   ]);
 
-  const publishLiveSiteState = useCallback(
+  const executeLiveSiteStatePut = useCallback(
     async (
-      overridePayload?: ReturnType<typeof buildCurrentLivePayload>
+      payload: ReturnType<typeof buildCurrentLivePayload>
     ): Promise<LiveSyncPublishResult> => {
       const isPreviewHost =
         typeof window !== 'undefined' &&
@@ -680,7 +687,6 @@ export default function App() {
             'Tarayıcıya kaydedildi. Canlı siteye yazmak için Yönetici Panelinden giriş yapın.',
         };
       }
-      const payload = overridePayload ?? buildCurrentLivePayload();
       const snapshotJson = JSON.stringify(payload);
       setLiveSyncStatus((prev) => ({ ...prev, syncing: true, error: null }));
       try {
@@ -696,6 +702,7 @@ export default function App() {
           ok?: boolean;
           configured?: boolean;
           updatedAtIso?: string;
+          state?: LiveSiteState;
           errorCode?: string;
           message?: string;
         };
@@ -716,17 +723,57 @@ export default function App() {
             message: `Tarayıcıya kaydedildi ancak canlı sunucuya gönderilemedi: ${errMessage}`,
           };
         }
-        skipAutoSyncSnapshotRef.current = snapshotJson;
+
+        const syncedAtIso = data.updatedAtIso ?? new Date().toISOString();
+        try {
+          window.localStorage.setItem(LIVE_SYNC_CONFIRMED_AT_STORAGE_KEY, syncedAtIso);
+        } catch {
+          // Ignore storage quota errors
+        }
+
+        // If backend externalized inline data:image/... URIs into compact /api/media/<id> URLs,
+        // adopt the compact URLs locally so localStorage never bloats or hits quota limits.
+        if (data.state) {
+          const canonicalSnapshot = JSON.stringify({
+            version: 1,
+            textOverrides: data.state.textOverrides,
+            hiddenBlocks: data.state.hiddenBlocks,
+            imageOverrides: data.state.imageOverrides,
+            riverGeometry: data.state.riverGeometry,
+            atlasEdits: data.state.atlasEdits,
+            riverCatalogOverrides: data.state.riverCatalogOverrides,
+            atlasCatalogOverrides: data.state.atlasCatalogOverrides,
+            customModules: data.state.customModules,
+          });
+          skipAutoSyncSnapshotRef.current = canonicalSnapshot;
+          if (
+            JSON.stringify(data.state.imageOverrides) !==
+            JSON.stringify(payload.imageOverrides)
+          ) {
+            imageOverridesRef.current = data.state.imageOverrides;
+            setImageOverrides(data.state.imageOverrides);
+          }
+          if (
+            JSON.stringify(data.state.customModules) !==
+            JSON.stringify(payload.customModules)
+          ) {
+            setCustomModules(data.state.customModules);
+          }
+        } else {
+          skipAutoSyncSnapshotRef.current = snapshotJson;
+        }
+
         setLiveSyncStatus({
           configured: true,
           syncing: false,
-          lastSyncedAtIso: data.updatedAtIso ?? new Date().toISOString(),
+          lastSyncedAtIso: syncedAtIso,
           error: null,
         });
         if (isPreviewHost) {
           return {
             ok: true,
             destination: 'preview',
+            updatedAtIso: syncedAtIso,
             message:
               'Önizleme ortamına kaydedildi. Canlı harita.men sitesine yansıması için düzenlemeyi doğrudan harita.men Admin Panelinden yapın.',
           };
@@ -734,6 +781,7 @@ export default function App() {
         return {
           ok: true,
           destination: 'live',
+          updatedAtIso: syncedAtIso,
           message:
             'Canlı siteye kaydedildi! Tüm ziyaretçilere anında yansıyacaktır.',
         };
@@ -752,7 +800,41 @@ export default function App() {
         };
       }
     },
-    [adminToken, buildCurrentLivePayload]
+    [adminToken]
+  );
+
+  const publishLiveSiteState = useCallback(
+    async (
+      overridePayload?: ReturnType<typeof buildCurrentLivePayload>
+    ): Promise<LiveSyncPublishResult> => {
+      const payload = overridePayload ?? buildCurrentLivePayload();
+      if (syncInFlightRef.current) {
+        queuedSyncPayloadRef.current = payload;
+        return new Promise<LiveSyncPublishResult>((resolve) => {
+          queuedSyncResolversRef.current.push(resolve);
+        });
+      }
+
+      syncInFlightRef.current = true;
+      let latestResult = await executeLiveSiteStatePut(payload);
+
+      while (queuedSyncPayloadRef.current) {
+        const nextPayload = queuedSyncPayloadRef.current as ReturnType<
+          typeof buildCurrentLivePayload
+        >;
+        const resolvers = queuedSyncResolversRef.current;
+        queuedSyncPayloadRef.current = null;
+        queuedSyncResolversRef.current = [];
+        latestResult = await executeLiveSiteStatePut(nextPayload);
+        for (const resolve of resolvers) {
+          resolve(latestResult);
+        }
+      }
+
+      syncInFlightRef.current = false;
+      return latestResult;
+    },
+    [buildCurrentLivePayload, executeLiveSiteStatePut]
   );
 
   // Hydrate published live state from Cloudflare KV / backend on startup
@@ -772,11 +854,17 @@ export default function App() {
           error: null,
         }));
 
+        const localConfirmedSyncIso =
+          typeof window !== 'undefined'
+            ? window.localStorage.getItem(LIVE_SYNC_CONFIRMED_AT_STORAGE_KEY)
+            : null;
+
         if (
           data.state &&
           shouldApplyRemoteSiteState(
             data.state.updatedAtIso,
-            PUBLISHED_DEFAULTS_VERSION
+            PUBLISHED_DEFAULTS_VERSION,
+            { localConfirmedSyncIso }
           )
         ) {
           const remote = data.state;
@@ -791,6 +879,7 @@ export default function App() {
             atlasCatalogOverrides: remote.atlasCatalogOverrides,
             customModules: remote.customModules,
           });
+          imageOverridesRef.current = remote.imageOverrides;
           setTextOverrides(remote.textOverrides);
           setHiddenBlocks(remote.hiddenBlocks);
           setImageOverrides(remote.imageOverrides);
@@ -807,6 +896,10 @@ export default function App() {
             window.localStorage.setItem(
               ATLAS_PINS_STORAGE_KEY,
               JSON.stringify(remote.atlasEdits)
+            );
+            window.localStorage.setItem(
+              LIVE_SYNC_CONFIRMED_AT_STORAGE_KEY,
+              remote.updatedAtIso
             );
           } catch {
             // Ignore storage quota errors
@@ -830,19 +923,23 @@ export default function App() {
     if (liveSyncStatus.configured !== true) return;
     if (!hasHydratedRemoteRef.current) return;
 
-    const currentSnapshot = JSON.stringify(buildCurrentLivePayload());
+    const currentPayload = buildCurrentLivePayload();
+    const currentSnapshot = JSON.stringify(currentPayload);
     if (skipAutoSyncSnapshotRef.current === currentSnapshot) {
       return;
     }
-    skipAutoSyncSnapshotRef.current = currentSnapshot;
 
     const timer = window.setTimeout(() => {
-      void publishLiveSiteState().then((res) => {
+      if (skipAutoSyncSnapshotRef.current === currentSnapshot) {
+        return;
+      }
+      skipAutoSyncSnapshotRef.current = currentSnapshot;
+      void publishLiveSiteState(currentPayload).then((res) => {
         if (!res.ok) {
           skipAutoSyncSnapshotRef.current = null;
         }
       });
-    }, 450);
+    }, 350);
     return () => window.clearTimeout(timer);
   }, [
     isAdminAuthenticated,
@@ -866,23 +963,50 @@ export default function App() {
   }, []);
 
   const handleSaveImageOverride = useCallback(
-    (key: string, src: string, label?: string) => {
-      setImageOverrides((prev) => ({
-        ...prev,
+    async (
+      key: string,
+      src: string,
+      label?: string
+    ): Promise<LiveSyncPublishResult> => {
+      const nextImages: ImageOverrideMap = {
+        ...imageOverridesRef.current,
         [key]: label ? { src, label } : { src },
-      }));
+      };
+      imageOverridesRef.current = nextImages;
+      setImageOverrides(nextImages);
+      const freshPayload = {
+        ...buildCurrentLivePayload(),
+        imageOverrides: nextImages,
+      };
+      skipAutoSyncSnapshotRef.current = JSON.stringify(freshPayload);
+      return publishLiveSiteState(freshPayload);
     },
-    []
+    [buildCurrentLivePayload, publishLiveSiteState]
   );
 
-  const handleRemoveImageOverride = useCallback((key: string) => {
-    setImageOverrides((prev) => {
-      if (!(key in prev)) return prev;
-      const copy = { ...prev };
-      delete copy[key];
-      return copy;
-    });
-  }, []);
+  const handleRemoveImageOverride = useCallback(
+    async (key: string): Promise<LiveSyncPublishResult> => {
+      const current = imageOverridesRef.current;
+      if (!(key in current)) {
+        return {
+          ok: true,
+          destination: 'local-only',
+          message: 'Değişiklik bulunamadı.',
+        };
+      }
+      const nextImages: ImageOverrideMap = { ...current };
+      delete nextImages[key];
+      imageOverridesRef.current = nextImages;
+      setImageOverrides(nextImages);
+      const freshPayload = {
+        ...buildCurrentLivePayload(),
+        imageOverrides: nextImages,
+      };
+      skipAutoSyncSnapshotRef.current = JSON.stringify(freshPayload);
+      return publishLiveSiteState(freshPayload);
+    },
+    [buildCurrentLivePayload, publishLiveSiteState]
+  );
 
   const handleHideBlock = useCallback((key: string, label: string) => {
     setHiddenBlocks((prev) => ({ ...prev, [key]: label }));
@@ -1231,6 +1355,7 @@ export default function App() {
 
         <PageTextEditorController
           isEditMode={isAdminAuthenticated && textEditMode && activeTab !== 'admin'}
+          adminToken={adminToken}
           scopeKey={
             activeTab === 'atlas' ? `atlas:${activeAtlasModuleId}` : activeTab
           }
@@ -1256,6 +1381,7 @@ export default function App() {
           {activeTab === 'anasayfa' && (
             <HomePageView
               modules={allModules}
+              imageOverrides={imageOverrides}
               onOpenAtlasModule={handleOpenAtlasModule}
               onNavigateTab={(tab) => {
                 setActiveTab(tab);
@@ -1267,6 +1393,7 @@ export default function App() {
           {activeTab === 'turkiye' && (
             <TurkeyHubView
               modules={allModules}
+              imageOverrides={imageOverrides}
               progress={progress}
               onOpenAtlasModule={handleOpenAtlasModule}
             />
@@ -1275,6 +1402,7 @@ export default function App() {
           {activeTab === 'dunya' && (
             <WorldHubView
               modules={allModules}
+              imageOverrides={imageOverrides}
               onOpenAtlasModule={handleOpenAtlasModule}
             />
           )}

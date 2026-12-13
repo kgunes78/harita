@@ -51,7 +51,8 @@ import {
   type ImageOverrideMap,
   type TextOverrideMap,
 } from '../utils/textOverrides';
-import { readAndOptimizeUploadedImage } from '../utils/imageUpload';
+import { uploadAdminImage } from '../utils/imageUpload';
+import type { LiveSyncPublishResult } from '../utils/siteStateSync';
 import { getPastelButtonClass } from '../utils/pastelButtons';
 
 type AdminSectionTab = 'sayfa' | 'gorseller' | 'harita' | 'yedek' | 'guvenlik';
@@ -113,8 +114,12 @@ interface AdminPanelViewProps {
   onDeleteCustomModule?: (moduleId: AtlasModuleId) => void;
   onSaveTextOverride: (key: string, nextValue: string) => void;
   onRemoveTextOverride: (key: string) => void;
-  onSaveImageOverride: (key: string, src: string, label?: string) => void;
-  onRemoveImageOverride: (key: string) => void;
+  onSaveImageOverride: (
+    key: string,
+    src: string,
+    label?: string
+  ) => Promise<LiveSyncPublishResult> | void;
+  onRemoveImageOverride: (key: string) => Promise<LiveSyncPublishResult> | void;
   onRestoreHiddenBlock: (key: string) => void;
   onResetAllPageEdits: () => void;
   onResetRiverGeometryAll: () => void;
@@ -299,19 +304,30 @@ export function AdminPanelView({
   const handleAdminImageFileChange = async (file: File | null) => {
     const target = uploadSlotTargetRef.current;
     if (!file || !target) return;
-    const result = await readAndOptimizeUploadedImage(file);
+    setImageNotice({
+      tone: 'success',
+      text: `"${target.label}" yükleniyor ve canlı siteye eşitleniyor...`,
+    });
+    const result = await uploadAdminImage(file, adminToken);
     if (!result.ok) {
       setImageNotice({ tone: 'error', text: result.error });
       return;
     }
-    onSaveImageOverride(target.key, result.dataUrl, target.label);
+    const syncRes = await onSaveImageOverride(target.key, result.src, target.label);
+    if (syncRes && !syncRes.ok) {
+      setImageNotice({ tone: 'error', text: syncRes.message });
+      return;
+    }
     setImageNotice({
       tone: 'success',
-      text: `"${target.label}" başarıyla güncellendi.`,
+      text:
+        syncRes?.destination === 'live'
+          ? `"${target.label}" canlı siteye kaydedildi! Tüm ziyaretçilere yansıyacaktır.`
+          : syncRes?.message ?? `"${target.label}" başarıyla güncellendi.`,
     });
   };
 
-  const handleSaveAdminImageUrl = () => {
+  const handleSaveAdminImageUrl = async () => {
     if (!editingImageKey) return;
     const trimmed = editingImageUrl.trim();
     if (!isSafeImageSrc(trimmed)) {
@@ -321,12 +337,21 @@ export function AdminPanelView({
       });
       return;
     }
-    onSaveImageOverride(editingImageKey, trimmed, editingImageLabel);
+    const key = editingImageKey;
+    const label = editingImageLabel;
     setEditingImageKey(null);
     setEditingImageUrl('');
+    const syncRes = await onSaveImageOverride(key, trimmed, label);
+    if (syncRes && !syncRes.ok) {
+      setImageNotice({ tone: 'error', text: syncRes.message });
+      return;
+    }
     setImageNotice({
       tone: 'success',
-      text: `"${editingImageLabel}" görseli güncellendi.`,
+      text:
+        syncRes?.destination === 'live'
+          ? `"${label}" canlı siteye kaydedildi!`
+          : syncRes?.message ?? `"${label}" görseli güncellendi.`,
     });
   };
 
@@ -361,12 +386,12 @@ export function AdminPanelView({
 
   const handleUploadCustomMapImage = async (file: File | null) => {
     if (!file) return;
-    const result = await readAndOptimizeUploadedImage(file);
+    const result = await uploadAdminImage(file, adminToken);
     if (!result.ok) {
       setModuleActionNotice({ tone: 'error', text: result.error });
       return;
     }
-    setNewModCustomImgSrc(result.dataUrl);
+    setNewModCustomImgSrc(result.src);
     try {
       const dims = await new Promise<{ w: number; h: number }>((resolve) => {
         const img = new Image();
@@ -376,7 +401,7 @@ export function AdminPanelView({
             h: img.naturalHeight || 900,
           });
         img.onerror = () => resolve({ w: 1600, h: 900 });
-        img.src = result.dataUrl;
+        img.src = result.src;
       });
       setNewModCustomImgDims(dims);
     } catch {
@@ -384,7 +409,9 @@ export function AdminPanelView({
     }
     setModuleActionNotice({
       tone: 'success',
-      text: 'Özel harita altlığı görseli yüklendi.',
+      text: result.storedOnServer
+        ? 'Özel harita altlığı sunucuya yüklendi.'
+        : 'Özel harita altlığı görseli yüklendi.',
     });
   };
 

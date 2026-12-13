@@ -5,9 +5,14 @@ import {
   ADMIN_AUTH_SECRET_KV_KEY,
   createCloudflareAdminHandler,
 } from './cloudflareAdminAuth';
+import { PUBLISHED_DEFAULTS_VERSION } from '../data/publishedDefaults';
 import {
   MAX_SITE_STATE_BYTES,
+  MEDIA_KV_PREFIX,
+  MEDIA_URL_PREFIX,
   SITE_STATE_KV_KEY,
+  detectImageMimeFromBytes,
+  handleCloudflareMediaRequest,
   handleCloudflareSiteStateRequest,
   isPreviewHostname,
   sanitizeLiveSiteState,
@@ -193,19 +198,198 @@ test('Cloudflare KV /api/site-state rejects oversized payloads with 413', async 
   assert.equal(putRes.status, 413);
 });
 
-test('shouldApplyRemoteSiteState ignores older KV snapshots and applies newer live Admin updates', () => {
-  const bakedVersion = '2026-12-13T07:20:00.000Z';
-  assert.equal(shouldApplyRemoteSiteState(null, bakedVersion), false);
-  assert.equal(shouldApplyRemoteSiteState('invalid-date', bakedVersion), false);
+// Valid minimal 1x1 PNG (67 bytes, valid PNG magic header + IHDR + IDAT + IEND)
+const SAMPLE_PNG_BASE64 =
+  'iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mP8/x8AAwMCAO+X2dIAAAAASUVORK5CYII=';
+const SAMPLE_PNG_DATA_URI = `data:image/png;base64,${SAMPLE_PNG_BASE64}`;
+
+test('shouldApplyRemoteSiteState handles real-world timestamps, clock skew, and brief KV edge lag', () => {
+  // Baked defaults version must stay anchored in the past so real Cloudflare Workers saves always apply
+  assert.ok(
+    Date.parse(PUBLISHED_DEFAULTS_VERSION) <= Date.parse('2026-01-01T00:00:00.000Z')
+  );
+
+  const bakedVersion = '2025-01-01T00:00:00.000Z';
+  const nowMs = Date.parse('2026-04-20T12:00:00.000Z');
+
+  assert.equal(shouldApplyRemoteSiteState(null, bakedVersion, { nowMs }), false);
   assert.equal(
-    shouldApplyRemoteSiteState('2026-12-12T14:57:28.229Z', bakedVersion),
+    shouldApplyRemoteSiteState('invalid-date', bakedVersion, { nowMs }),
     false
   );
-  assert.equal(shouldApplyRemoteSiteState(bakedVersion, bakedVersion), false);
   assert.equal(
-    shouldApplyRemoteSiteState('2026-12-13T07:25:00.000Z', bakedVersion),
+    shouldApplyRemoteSiteState('2024-12-31T23:59:59.000Z', bakedVersion, { nowMs }),
+    false
+  );
+  assert.equal(
+    shouldApplyRemoteSiteState(bakedVersion, bakedVersion, { nowMs }),
+    false
+  );
+  assert.equal(
+    shouldApplyRemoteSiteState('2026-04-20T11:55:00.000Z', bakedVersion, { nowMs }),
     true
   );
+
+  // Clock-skew safeguard: even if a future baked timestamp (2026-12-13) were ever passed,
+  // a genuine real-world save (April 2026) MUST still be applied!
+  assert.equal(
+    shouldApplyRemoteSiteState(
+      '2026-04-20T11:55:00.000Z',
+      '2026-12-13T07:20:00.000Z',
+      { nowMs }
+    ),
+    true
+  );
+
+  // KV eventual-consistency safeguard: if this browser just confirmed a save 10s ago,
+  // ignore a slightly older KV edge read so the newly uploaded image doesn't flash back.
+  assert.equal(
+    shouldApplyRemoteSiteState('2026-04-20T11:58:00.000Z', bakedVersion, {
+      nowMs,
+      localConfirmedSyncIso: '2026-04-20T11:59:50.000Z',
+    }),
+    false
+  );
+  // Once the remote edge reflects the same or newer timestamp, apply it immediately.
+  assert.equal(
+    shouldApplyRemoteSiteState('2026-04-20T11:59:50.000Z', bakedVersion, {
+      nowMs,
+      localConfirmedSyncIso: '2026-04-20T11:59:50.000Z',
+    }),
+    true
+  );
+});
+
+test('Cloudflare KV /api/media validates auth & image magic bytes, stores assets separately, and externalizes inline Base64 on PUT /api/site-state', async () => {
+  const admin = createCloudflareAdminHandler();
+  const kv = createMemoryKv();
+  const env = { ADMIN_PIN: '2468', SITE_STATE: kv };
+
+  // 1. Unauthenticated upload is blocked with 401
+  const unauthUpload = await handleCloudflareMediaRequest(
+    new Request('https://harita.men/api/media', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ dataUrl: SAMPLE_PNG_DATA_URI }),
+    }),
+    env,
+    admin.verifyRequest
+  );
+  assert.equal(unauthUpload.status, 401);
+
+  const loginRes = await admin(
+    new Request('https://harita.men/api/admin/login', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ pin: '2468' }),
+    }),
+    env
+  );
+  const { token } = (await loginRes.json()) as { token: string };
+
+  // 2. Spoofed non-image bytes or SVG payloads are rejected with 400
+  const spoofedRes = await handleCloudflareMediaRequest(
+    new Request('https://harita.men/api/media', {
+      method: 'POST',
+      headers: {
+        'Content-Type': 'application/json',
+        Authorization: `Bearer ${token}`,
+      },
+      body: JSON.stringify({
+        dataUrl: 'data:image/png;base64,PHNjcmlwdD5hbGVydCgxKTwvc2NyaXB0Pg==',
+      }),
+    }),
+    env,
+    admin.verifyRequest
+  );
+  assert.equal(spoofedRes.status, 400);
+
+  // 3. Valid PNG upload succeeds and returns permanent compact /api/media/<id> URL
+  const uploadRes = await handleCloudflareMediaRequest(
+    new Request('https://harita.men/api/media', {
+      method: 'POST',
+      headers: {
+        'Content-Type': 'application/json',
+        Authorization: `Bearer ${token}`,
+      },
+      body: JSON.stringify({ dataUrl: SAMPLE_PNG_DATA_URI }),
+    }),
+    env,
+    admin.verifyRequest
+  );
+  assert.equal(uploadRes.status, 201);
+  const uploaded = (await uploadRes.json()) as {
+    ok: boolean;
+    id: string;
+    url: string;
+    mime: string;
+  };
+  assert.equal(uploaded.ok, true);
+  assert.ok(uploaded.url.startsWith(MEDIA_URL_PREFIX));
+  assert.equal(uploaded.mime, 'image/png');
+  assert.ok(kv.map.has(`${MEDIA_KV_PREFIX}${uploaded.id}`));
+
+  // 4. GET /api/media/<id> serves real PNG bytes with strict security headers
+  const mediaGetRes = await handleCloudflareMediaRequest(
+    new Request(`https://harita.men${uploaded.url}`, { method: 'GET' }),
+    env,
+    admin.verifyRequest
+  );
+  assert.equal(mediaGetRes.status, 200);
+  assert.equal(mediaGetRes.headers.get('content-type'), 'image/png');
+  assert.equal(mediaGetRes.headers.get('x-content-type-options'), 'nosniff');
+  assert.equal(
+    mediaGetRes.headers.get('content-security-policy'),
+    "default-src 'none'"
+  );
+  const servedBytes = new Uint8Array(await mediaGetRes.arrayBuffer());
+  assert.equal(detectImageMimeFromBytes(servedBytes), 'image/png');
+
+  // 5. Invalid/traversal media IDs are rejected with 400
+  const badIdRes = await handleCloudflareMediaRequest(
+    new Request('https://harita.men/api/media/..%2Fsecret', { method: 'GET' }),
+    env,
+    admin.verifyRequest
+  );
+  assert.equal(badIdRes.status, 400);
+
+  // 6. PUT /api/site-state with legacy inline Base64 data URI automatically externalizes to /api/media/<id>
+  const putRes = await handleCloudflareSiteStateRequest(
+    new Request('https://harita.men/api/site-state', {
+      method: 'PUT',
+      headers: {
+        'Content-Type': 'application/json',
+        Authorization: `Bearer ${token}`,
+      },
+      body: JSON.stringify({
+        imageOverrides: {
+          'img::home:hero-cover': {
+            src: SAMPLE_PNG_DATA_URI,
+            label: 'Anasayfa Kapak Görseli',
+          },
+        },
+        textOverrides: {},
+        hiddenBlocks: {},
+        riverGeometry: {},
+        atlasEdits: {},
+      }),
+    }),
+    env,
+    admin.verifyRequest,
+    () => '2026-04-20T12:00:00.000Z'
+  );
+  assert.equal(putRes.status, 200);
+  const putData = (await putRes.json()) as {
+    state: { imageOverrides: Record<string, { src: string }> };
+  };
+  assert.equal(
+    putData.state.imageOverrides['img::home:hero-cover']?.src,
+    uploaded.url
+  );
+  // Stored site-state KV blob no longer contains raw base64 data URI!
+  const storedBlob = kv.map.get(SITE_STATE_KV_KEY) ?? '';
+  assert.equal(storedBlob.includes('data:image/png;base64,'), false);
+  assert.equal(storedBlob.includes(uploaded.url), true);
 });
 
 test('Cloudflare KV persists claimed Admin PIN and session secret across cold Worker isolates without ADMIN_PIN env', async () => {

@@ -3,6 +3,7 @@ import {
   type CloudflareAdminEnv,
 } from '../src/utils/cloudflareAdminAuth.ts';
 import {
+  handleCloudflareMediaRequest,
   handleCloudflareSiteStateRequest,
   type SiteStateKvNamespace,
 } from '../src/utils/siteStateSync.ts';
@@ -29,6 +30,13 @@ export default {
     }
     if (url.pathname === '/api/site-state') {
       return handleCloudflareSiteStateRequest(
+        request,
+        env,
+        handleAdmin.verifyRequest
+      );
+    }
+    if (url.pathname === '/api/media' || url.pathname.startsWith('/api/media/')) {
+      return handleCloudflareMediaRequest(
         request,
         env,
         handleAdmin.verifyRequest
