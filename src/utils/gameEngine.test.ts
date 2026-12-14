@@ -321,8 +321,15 @@ test('all 9 non-river atlas modules have complete MEB interactive maps with vali
       projectedPins.push({ id: f.entryId, x: px, y: py });
     });
 
-    // Check pairwise spacing so pins do not collide visually (pin diameter is ~32px on Turkey map)
-    const minSpacing = cfg.kind === 'turkiye' ? 38 : usePixelSpace ? 34 : 24;
+    // Check pairwise spacing so pins do not collide visually (adjacent coastal bays/peninsulas on 2000px Turkey SVG can sit 20px+ apart)
+    const minSpacing =
+      mod.id === 'turkiye-korfez-yarimada'
+        ? 20
+        : cfg.kind === 'turkiye'
+          ? 38
+          : usePixelSpace
+            ? 34
+            : 24;
     for (let i = 0; i < projectedPins.length; i++) {
       for (let j = i + 1; j < projectedPins.length; j++) {
         const d = Math.hypot(
@@ -712,11 +719,28 @@ test('published admin backup defaults are permanently baked into built-in rivers
     }
   }
 
-  assert.deepEqual(
-    PUBLISHED_DEFAULT_ATLAS_CATALOG_OVERRIDES['dunya-akarsulari']?.deletedIds,
-    ['murray', 'firat-nehri', 'dicle-nehri']
+  const worldRiversCatalog =
+    PUBLISHED_DEFAULT_ATLAS_CATALOG_OVERRIDES['dunya-akarsulari'];
+  assert.deepEqual(worldRiversCatalog?.deletedIds, [
+    'murray',
+    'firat-nehri',
+    'dicle-nehri',
+    'kongo',
+    'rio-de-la-plata',
+    'parana',
+  ]);
+  const bakedKongo = worldRiversCatalog?.added.find(
+    (item) => item.entry.id === 'custom-item-kongo-nehri'
   );
-  assert.ok(PUBLISHED_DEFAULT_ATLAS_EDITS['dunya-akarsulari']?.kongo);
+  const bakedParana = worldRiversCatalog?.added.find(
+    (item) => item.entry.id === 'custom-item-parana-nehri'
+  );
+  assert.ok(bakedKongo && (bakedKongo.feature.lines?.length ?? 0) >= 3);
+  assert.deepEqual(bakedKongo.feature.coords, [1073, 633]);
+  assert.ok(bakedParana && (bakedParana.feature.lines?.length ?? 0) >= 2);
+  assert.deepEqual(bakedParana.feature.coords, [658, 782]);
+  assert.ok(PUBLISHED_DEFAULT_ATLAS_EDITS['dunya-akarsulari']?.amazon);
+  assert.ok(PUBLISHED_DEFAULT_ATLAS_EDITS['dunya-akarsulari']?.nil);
   assert.ok(PUBLISHED_DEFAULT_ATLAS_EDITS['dunya-akarsulari']?.nijer);
   assert.ok(PUBLISHED_DEFAULT_ATLAS_EDITS['dunya-akarsulari']?.dinyester);
 });

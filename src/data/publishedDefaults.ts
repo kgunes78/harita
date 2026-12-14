@@ -11,17 +11,495 @@ type NonRiverAtlasModuleId = Exclude<BuiltInAtlasModuleId, 'turkiye-akarsulari'>
 /**
  * Published default overrides baked into source defaults so every fresh visitor
  * sees the built-in maps, cover images, texts, catalog exclusions, and layout.
- * Keep this version anchored to a real historical baseline (never a future date)
- * so live Admin Panel saves in Cloudflare KV always take precedence.
+ * Anchored to the real UTC timestamp of the latest baked map release so older
+ * remote snapshots do not overwrite newer baked maps, while any subsequent live
+ * Admin Panel save in Cloudflare KV immediately takes precedence.
  */
-export const PUBLISHED_DEFAULTS_VERSION = "2025-01-01T00:00:00.000Z";
+export const PUBLISHED_DEFAULTS_VERSION = "2026-12-14T17:35:00.000Z";
 
 export const PUBLISHED_DEFAULT_ATLAS_CATALOG_OVERRIDES: AtlasCatalogOverridesMap = {
   "dunya-akarsulari": {
-    added: [],
-    renamed: {},
-    deletedIds: ["murray", "firat-nehri", "dicle-nehri"],
+    "added": [
+      {
+        "entry": {
+          "id": "custom-item-kongo-nehri",
+          "name": "Kongo Nehri",
+          "category": "Afrika",
+          "region": "Orta Afrika",
+          "metric": "Özel unsur",
+          "summary": "Orta Afrika haritasında eklenen afrika unsuru.",
+          "examTip": "Harita üzerindeki konumunu komşu coğrafi unsurlarla birlikte tekrar edin."
+        },
+        "feature": {
+          "entryId": "custom-item-kongo-nehri",
+          "pinNumber": 32,
+          "shape": "line",
+          "coords": [
+            1073,
+            633
+          ],
+          "lines": [
+            [
+              [
+                1046,
+                670
+              ],
+              [
+                1061,
+                655
+              ],
+              [
+                1060,
+                648
+              ],
+              [
+                1069,
+                639
+              ],
+              [
+                1077,
+                610
+              ],
+              [
+                1102,
+                617
+              ],
+              [
+                1134,
+                617
+              ]
+            ],
+            [
+              [
+                1084,
+                699
+              ],
+              [
+                1093,
+                695
+              ],
+              [
+                1092,
+                682
+              ],
+              [
+                1084,
+                671
+              ],
+              [
+                1087,
+                663
+              ],
+              [
+                1064,
+                655
+              ]
+            ],
+            [
+              [
+                1120,
+                672
+              ],
+              [
+                1115,
+                654
+              ],
+              [
+                1111,
+                637
+              ],
+              [
+                1095,
+                625
+              ],
+              [
+                1081,
+                626
+              ],
+              [
+                1070,
+                638
+              ]
+            ]
+          ],
+          "accentColor": "#0369A1"
+        }
+      },
+      {
+        "entry": {
+          "id": "custom-item-parana-nehri",
+          "name": "Parana Nehri",
+          "category": "Amerika",
+          "region": "Güney Amerika",
+          "metric": "Özel unsur",
+          "summary": "Güney Amerika haritasında eklenen amerika unsuru.",
+          "examTip": "Harita üzerindeki konumunu komşu coğrafi unsurlarla birlikte tekrar edin."
+        },
+        "feature": {
+          "entryId": "custom-item-parana-nehri",
+          "pinNumber": 31,
+          "shape": "line",
+          "coords": [
+            658,
+            782
+          ],
+          "lines": [
+            [
+              [
+                664,
+                718
+              ],
+              [
+                669,
+                727
+              ],
+              [
+                661,
+                738
+              ],
+              [
+                656,
+                762
+              ],
+              [
+                663,
+                775
+              ],
+              [
+                658,
+                782
+              ],
+              [
+                653,
+                797
+              ],
+              [
+                646,
+                813
+              ],
+              [
+                644,
+                824
+              ],
+              [
+                655,
+                834
+              ]
+            ],
+            [
+              [
+                716,
+                769
+              ],
+              [
+                699,
+                767
+              ],
+              [
+                687,
+                778
+              ],
+              [
+                677,
+                793
+              ],
+              [
+                661,
+                798
+              ],
+              [
+                653,
+                802
+              ]
+            ]
+          ],
+          "accentColor": "#9333EA"
+        }
+      }
+    ],
+    "renamed": {},
+    "deletedIds": [
+      "murray",
+      "firat-nehri",
+      "dicle-nehri",
+      "kongo",
+      "rio-de-la-plata",
+      "parana"
+    ]
   },
+  "turkiye-daglari": {
+    "added": [
+      {
+        "entry": {
+          "id": "custom-item-geyik-daglari",
+          "name": "Geyik Dağları",
+          "category": "Kıvrım Dağları",
+          "region": "Akdeniz",
+          "metric": "Özel unsur",
+          "summary": "Akdeniz haritasında eklenen kıvrım dağları unsuru.",
+          "examTip": "Harita üzerindeki konumunu komşu coğrafi unsurlarla birlikte tekrar edin."
+        },
+        "feature": {
+          "entryId": "custom-item-geyik-daglari",
+          "pinNumber": 33,
+          "shape": "line",
+          "coords": [
+            623,
+            662
+          ],
+          "lines": [
+            [
+              [
+                551,
+                593
+              ],
+              [
+                583,
+                633
+              ],
+              [
+                623,
+                662
+              ],
+              [
+                696,
+                680
+              ]
+            ]
+          ],
+          "accentColor": "#0284C7"
+        }
+      },
+      {
+        "entry": {
+          "id": "custom-item-dedegol-daglari",
+          "name": "Dedegöl Dağları",
+          "category": "Kıvrım Dağları",
+          "region": "Akdeniz",
+          "metric": "Özel unsur",
+          "summary": "Akdeniz haritasında eklenen kıvrım dağları unsuru.",
+          "examTip": "Harita üzerindeki konumunu komşu coğrafi unsurlarla birlikte tekrar edin."
+        },
+        "feature": {
+          "entryId": "custom-item-dedegol-daglari",
+          "pinNumber": 34,
+          "shape": "line",
+          "coords": [
+            514,
+            583
+          ],
+          "lines": [
+            [
+              [
+                498,
+                520
+              ],
+              [
+                510,
+                551
+              ],
+              [
+                514,
+                583
+              ],
+              [
+                536,
+                641
+              ]
+            ]
+          ],
+          "accentColor": "#0D9488"
+        }
+      }
+    ],
+    "renamed": {
+      "kackar-daglari": {
+        "name": "Doğu Karadeniz Dağları",
+        "category": "Kıvrım Dağları",
+        "region": "Doğu Karadeniz (Rize – Artvin)"
+      },
+      "sogut-daglari": {
+        "name": "Katrancık Dağları",
+        "category": "Kıvrım Dağları",
+        "region": "Batı Akdeniz / Göller Yöresi (Burdur – Antalya)"
+      }
+    },
+    "deletedIds": []
+  },
+  "turkiye-ovalari": {
+    "added": [
+      {
+        "entry": {
+          "id": "custom-item-karacabey-ovasi",
+          "name": "Karacabey Ovası",
+          "category": "Tektonik Ovalar",
+          "region": "Güney Narmara",
+          "metric": "Özel unsur",
+          "summary": "Güney Narmara haritasında eklenen tektonik ovaları unsuru.",
+          "examTip": "Harita üzerindeki konumunu komşu coğrafi unsurlarla birlikte tekrar edin."
+        },
+        "feature": {
+          "entryId": "custom-item-karacabey-ovasi",
+          "pinNumber": 20,
+          "shape": "zone",
+          "coords": [
+            256,
+            274
+          ],
+          "zones": [
+            {
+              "center": [
+                256,
+                274
+              ],
+              "rx": 37,
+              "ry": 23,
+              "rotation": 0
+            }
+          ],
+          "accentColor": "#4F46E5"
+        }
+      },
+      {
+        "entry": {
+          "id": "custom-item-bakircay-ovasi",
+          "name": "Bakırçay Ovası",
+          "category": "Tektonik Ovalar",
+          "region": "ege",
+          "metric": "Özel unsur",
+          "summary": "ege haritasında eklenen delta ovaları unsuru.",
+          "examTip": "Harita üzerindeki konumunu komşu coğrafi unsurlarla birlikte tekrar edin."
+        },
+        "feature": {
+          "entryId": "custom-item-bakircay-ovasi",
+          "pinNumber": 21,
+          "shape": "zone",
+          "coords": [
+            182,
+            395
+          ],
+          "zones": [
+            {
+              "center": [
+                182,
+                395
+              ],
+              "rx": 33,
+              "ry": 13,
+              "rotation": -27
+            }
+          ],
+          "accentColor": "#DC2626"
+        }
+      }
+    ],
+    "renamed": {
+      "gediz-menemen-ovasi": {
+        "name": "Menemen (Gediz) Deltası",
+        "category": "Tektonik Ovalar",
+        "region": "Kıyı Ege (İzmir)"
+      },
+      "buyuk-menderes-ovasi": {
+        "name": "Büyük Menderes Ovası",
+        "category": "Tektonik Ovalar",
+        "region": "Ege (Aydın – Denizli)"
+      },
+      "kucuk-menderes-ovasi": {
+        "name": "Küçük Menderes Ovası",
+        "category": "Tektonik Ovalar",
+        "region": "Ege (İzmir – Ödemiş – Tire)"
+      },
+      "amik-ovasi": {
+        "name": "Amik Ovası",
+        "category": "Tektonik Ovalar",
+        "region": "Doğu Akdeniz (Hatay)"
+      },
+      "pasinler-erzurum-ovasi": {
+        "name": "Erzurum–Pasinler Ovası",
+        "category": "Tektonik Ovalar",
+        "region": "Doğu Anadolu (Erzurum)"
+      },
+      "sakarya-ovasi": {
+        "name": "Sakarya (Adapazarı) Ovası",
+        "category": "Tektonik Ovalar",
+        "region": "Doğu Marmara (Sakarya)"
+      },
+      "aksaray-ovasi": {
+        "name": "Aksaray Ovası",
+        "category": "Tektonik Ovalar",
+        "region": "İç Anadolu (Aksaray)"
+      },
+      "konya-ovasi": {
+        "name": "Konya Ovası",
+        "category": "Tektonik Ovalar",
+        "region": "İç Anadolu (Konya)"
+      },
+      "elmali-ovasi": {
+        "name": "Elmalı Karstik Ovası (Polye)",
+        "category": "Karstik Ovalar",
+        "region": "Batı Akdeniz (Antalya)"
+      },
+      "igdir-ovasi": {
+        "name": "Iğdır Ovası",
+        "category": "Tektonik Ovalar",
+        "region": "Doğu Anadolu (Iğdır)"
+      },
+      "harran-altinbasak-ovasi": {
+        "name": "Harran (Altınbaşak) Ovası",
+        "category": "Tektonik Ovalar",
+        "region": "Güneydoğu Anadolu (Şanlıurfa)"
+      },
+      "ergene-ovasi": {
+        "name": "Ergene Ovası",
+        "category": "Tektonik Ovalar",
+        "region": "Marmara / Trakya (Tekirdağ – Edirne – Kırklareli)"
+      },
+      "bursa-ovasi": {
+        "name": "Bursa Ovası",
+        "category": "Tektonik Ovalar",
+        "region": "Güney Marmara (Bursa)"
+      },
+      "antalya-ovasi": {
+        "name": "Antalya Ovası",
+        "category": "Karstik Ovalar",
+        "region": "Batı Akdeniz (Antalya)"
+      },
+      "yuksekova": {
+        "name": "Yüksekova",
+        "category": "Tektonik Ovalar",
+        "region": "Doğu Anadolu (Hakkâri)"
+      },
+      "mus-ovasi": {
+        "name": "Muş Ovası",
+        "category": "Tektonik Ovalar",
+        "region": "Doğu Anadolu (Muş)"
+      }
+    },
+    "deletedIds": [
+      "silifke-ovasi"
+    ]
+  },
+  "turkiye-platolari": {
+    "added": [],
+    "renamed": {
+      "erzurum-kars-platosu": {
+        "name": "Erzurum–Kars Lav Platosu",
+        "category": "Volkanik Platolar",
+        "region": "Kuzeydoğu Anadolu (Erzurum – Kars – Ardahan)"
+      },
+      "teke-platosu": {
+        "name": "Teke Platosu",
+        "category": "Karstik Platolar",
+        "region": "Batı Akdeniz (Antalya – Burdur)"
+      },
+      "taseli-platosu": {
+        "name": "Taşeli Platosu",
+        "category": "Karstik Platolar",
+        "region": "Orta Akdeniz (Mersin – Karaman)"
+      }
+    },
+    "deletedIds": []
+  }
 };
 
 export const PUBLISHED_DEFAULT_TEXT_OVERRIDES: TextOverrideMap = {
@@ -4157,78 +4635,80 @@ export const PUBLISHED_DEFAULT_ATLAS_EDITS: Partial<
   "turkiye-korfez-yarimada": {
     "taseli-yarimadasi": {
       "coords": [
-        749,
-        828
+        753,
+        831
       ],
       "zones": [
         {
           "center": [
-            749,
-            828
+            753,
+            831
           ],
-          "rx": 72,
+          "rx": 84,
           "ry": 34
         }
       ]
     },
     "teke-yarimadasi": {
       "coords": [
-        408,
+        404,
         807
       ],
       "zones": [
         {
           "center": [
-            408,
+            404,
             807
-          ],
-          "rx": 66,
-          "ry": 38
-        }
-      ]
-    },
-    "antalya-korfezi": {
-      "coords": [
-        544,
-        795
-      ],
-      "zones": [
-        {
-          "center": [
-            544,
-            795
           ],
           "rx": 66,
           "ry": 32
         }
       ]
     },
-    "iskenderun-korfezi": {
+    "antalya-korfezi": {
       "coords": [
-        1046,
-        787
+        548,
+        804
       ],
       "zones": [
         {
           "center": [
-            1046,
-            787
+            548,
+            804
           ],
-          "rx": 46,
-          "ry": 36
+          "rx": 66,
+          "ry": 32,
+          "rotation": 18
+        }
+      ]
+    },
+    "iskenderun-korfezi": {
+      "coords": [
+        1050,
+        793
+      ],
+      "zones": [
+        {
+          "center": [
+            1050,
+            793
+          ],
+          "rx": 18,
+          "ry": 30,
+          "rotation": 33
         }
       ]
     },
     "izmit-korfezi": {
       "coords": [
-        447,
-        237
+        420,
+        247
       ],
       "zones": [
         {
           "center": [
-            447,
-            237
+            420,
+            247
           ],
           "rx": 38,
           "ry": 12
@@ -4237,65 +4717,66 @@ export const PUBLISHED_DEFAULT_ATLAS_EDITS: Partial<
     },
     "gemlik-korfezi": {
       "coords": [
-        365,
+        338,
         276
       ],
       "zones": [
         {
           "center": [
-            365,
+            338,
             276
           ],
           "rx": 30,
-          "ry": 12
+          "ry": 12,
+          "rotation": 9
         }
       ]
     },
     "kocaeli-yarimadasi": {
       "coords": [
-        400,
-        201
+        405,
+        209
       ],
       "zones": [
         {
           "center": [
-            400,
-            201
+            405,
+            209
           ],
-          "rx": 50,
-          "ry": 18,
+          "rx": 43,
+          "ry": 23,
           "rotation": 13
         }
       ]
     },
     "kapidag-yarimadasi": {
       "coords": [
-        251,
+        242,
         267
       ],
       "zones": [
         {
           "center": [
-            251,
+            242,
             267
           ],
-          "rx": 24,
-          "ry": 18
+          "rx": 15,
+          "ry": 12
         }
       ]
     },
     "saros-korfezi": {
       "coords": [
-        88,
-        240
+        97,
+        243
       ],
       "zones": [
         {
           "center": [
-            88,
-            240
+            97,
+            243
           ],
-          "rx": 23,
+          "rx": 31,
           "ry": 15,
           "rotation": 1
         }
@@ -4303,16 +4784,16 @@ export const PUBLISHED_DEFAULT_ATLAS_EDITS: Partial<
     },
     "gelibolu-yarimadasi": {
       "coords": [
-        74,
-        278
+        107,
+        269
       ],
       "zones": [
         {
           "center": [
-            74,
-            278
+            107,
+            269
           ],
-          "rx": 28,
+          "rx": 50,
           "ry": 14,
           "rotation": -35
         }
@@ -4320,17 +4801,218 @@ export const PUBLISHED_DEFAULT_ATLAS_EDITS: Partial<
     },
     "biga-yarimadasi": {
       "coords": [
-        147,
-        312
+        128,
+        325
       ],
       "zones": [
         {
           "center": [
-            147,
-            312
+            128,
+            325
           ],
-          "rx": 48,
-          "ry": 30
+          "rx": 71,
+          "ry": 41,
+          "rotation": -28
+        }
+      ]
+    },
+    "candarli-korfezi": {
+      "coords": [
+        134,
+        461
+      ],
+      "zones": [
+        {
+          "center": [
+            134,
+            461
+          ],
+          "rx": 24,
+          "ry": 16
+        }
+      ]
+    },
+    "catalca-yarimadasi": {
+      "coords": [
+        315,
+        181
+      ],
+      "zones": [
+        {
+          "center": [
+            315,
+            181
+          ],
+          "rx": 46,
+          "ry": 22,
+          "rotation": 13
+        }
+      ]
+    },
+    "cesme-karaburun": {
+      "coords": [
+        66,
+        528
+      ],
+      "zones": [
+        {
+          "center": [
+            78,
+            528
+          ],
+          "rx": 12,
+          "ry": 27
+        }
+      ]
+    },
+    "bodrum-yarimadasi": {
+      "coords": [
+        156,
+        707
+      ],
+      "zones": [
+        {
+          "center": [
+            156,
+            707
+          ],
+          "rx": 28,
+          "ry": 12,
+          "rotation": -10
+        }
+      ]
+    },
+    "datca-yarimadasi": {
+      "coords": [
+        175,
+        760
+      ],
+      "zones": [
+        {
+          "center": [
+            175,
+            760
+          ],
+          "rx": 34,
+          "ry": 12,
+          "rotation": -12
+        }
+      ]
+    },
+    "gokova-korfezi": {
+      "coords": [
+        211,
+        729
+      ],
+      "zones": [
+        {
+          "center": [
+            211,
+            729
+          ],
+          "rx": 26,
+          "ry": 12,
+          "rotation": -10
+        }
+      ]
+    },
+    "fethiye-korfezi": {
+      "coords": [
+        315,
+        783
+      ],
+      "zones": [
+        {
+          "center": [
+            315,
+            783
+          ],
+          "rx": 19,
+          "ry": 12
+        }
+      ]
+    },
+    "izmir-korfezi": {
+      "coords": [
+        126,
+        528
+      ],
+      "zones": [
+        {
+          "center": [
+            126,
+            528
+          ],
+          "rx": 27,
+          "ry": 12
+        }
+      ]
+    },
+    "kusadasi-korfezi": {
+      "coords": [
+        121,
+        597
+      ],
+      "zones": [
+        {
+          "center": [
+            127,
+            597
+          ],
+          "rx": 19,
+          "ry": 16,
+          "rotation": 8
+        }
+      ]
+    },
+    "dilek-yarimadasi": {
+      "coords": [
+        146,
+        635
+      ],
+      "zones": [
+        {
+          "center": [
+            150,
+            635
+          ],
+          "rx": 20,
+          "ry": 12,
+          "rotation": 22
+        }
+      ]
+    },
+    "gulluk-korfezi": {
+      "coords": [
+        152,
+        683
+      ],
+      "zones": [
+        {
+          "center": [
+            150,
+            683
+          ],
+          "rx": 13,
+          "ry": 16,
+          "rotation": -42
+        }
+      ]
+    },
+    "mersin-korfezi": {
+      "coords": [
+        916,
+        806
+      ],
+      "zones": [
+        {
+          "center": [
+            916,
+            806
+          ],
+          "rx": 31,
+          "ry": 22,
+          "rotation": -36
         }
       ]
     }
@@ -4677,132 +5359,174 @@ export const PUBLISHED_DEFAULT_ATLAS_EDITS: Partial<
   "turkiye-daglari": {
     "nur-amanos": {
       "coords": [
-        989,
-        651
+        1001,
+        652
       ],
       "lines": [
         [
           [
-            1013,
-            583
+            1014,
+            579
           ],
           [
-            985,
-            649
+            1006,
+            618
           ],
           [
-            965,
-            709
+            997,
+            650
+          ],
+          [
+            981,
+            689
+          ],
+          [
+            949,
+            715
           ]
         ]
       ]
     },
     "akdaglar": {
       "coords": [
-        357,
-        686
+        349,
+        693
       ],
       "lines": [
         [
           [
-            382,
-            644
-          ],
-          [
-            361,
-            688
+            374,
+            662
           ],
           [
             353,
-            726
+            695
+          ],
+          [
+            343,
+            719
           ]
         ]
       ]
     },
     "bey-daglari": {
       "coords": [
-        427,
-        668
+        400,
+        679
       ],
       "lines": [
         [
           [
-            423,
-            636
+            409,
+            655
           ],
           [
-            427,
-            668
+            400,
+            679
           ],
           [
-            423,
-            724
+            388,
+            722
           ]
         ]
       ]
     },
     "bozdaglar": {
       "coords": [
-        220,
-        463
+        227,
+        478
       ],
       "lines": [
         [
           [
-            164,
-            473
+            174,
+            479
           ],
           [
-            220,
-            465
+            227,
+            480
           ],
           [
-            284,
-            506
+            254,
+            489
+          ],
+          [
+            279,
+            508
           ]
         ]
       ]
     },
     "aydin-daglari": {
       "coords": [
-        225,
-        525
+        218,
+        518
       ],
       "lines": [
         [
           [
-            169,
-            521
+            166,
+            526
           ],
           [
-            225,
-            525
+            187,
+            522
           ],
           [
-            283,
-            527
+            218,
+            518
+          ],
+          [
+            284,
+            519
           ]
         ]
       ]
     },
     "mentese-daglari": {
       "coords": [
-        226,
-        598
+        196,
+        589
       ],
       "lines": [
         [
           [
-            178,
-            558
+            177,
+            561
           ],
           [
-            224,
-            600
+            194,
+            591
           ],
           [
-            262,
-            638
+            219,
+            626
+          ]
+        ],
+        [
+          [
+            217,
+            550
+          ],
+          [
+            228,
+            563
+          ],
+          [
+            237,
+            567
+          ],
+          [
+            247,
+            583
+          ],
+          [
+            257,
+            597
+          ],
+          [
+            264,
+            610
           ]
         ]
       ]
@@ -4815,8 +5539,8 @@ export const PUBLISHED_DEFAULT_ATLAS_EDITS: Partial<
       "lines": [
         [
           [
-            392,
-            606
+            391,
+            621
           ],
           [
             416,
@@ -4837,12 +5561,12 @@ export const PUBLISHED_DEFAULT_ATLAS_EDITS: Partial<
       "lines": [
         [
           [
-            637,
-            637
+            632,
+            616
           ],
           [
-            713,
-            665
+            722,
+            655
           ],
           [
             787,
@@ -4857,138 +5581,154 @@ export const PUBLISHED_DEFAULT_ATLAS_EDITS: Partial<
     },
     "emir-daglari": {
       "coords": [
-        497,
-        413
+        517,
+        423
       ],
       "lines": [
         [
           [
-            469,
-            396
+            500,
+            410
           ],
           [
-            495,
-            415
+            515,
+            425
           ],
           [
-            543,
-            437
+            534,
+            436
           ]
         ]
       ]
     },
     "murat-dagi": {
       "coords": [
-        375,
-        412
+        379,
+        411
       ],
       "lines": [
         [
           [
-            338,
-            399
+            362,
+            411
           ],
           [
-            375,
-            414
+            379,
+            413
           ],
           [
-            419,
-            424
+            389,
+            415
           ]
         ]
       ]
     },
     "madra-yunt-daglari": {
       "coords": [
-        204,
-        379
+        171,
+        345
       ],
       "lines": [
         [
           [
-            142,
-            389
+            124,
+            374
           ],
           [
-            208,
-            371
+            175,
+            337
           ]
         ],
         [
           [
-            226,
-            389
+            148,
+            406
           ],
           [
-            251,
-            384
+            164,
+            414
+          ],
+          [
+            168,
+            416
           ]
         ]
       ]
     },
     "yildiz-daglari": {
+      "coords": [
+        212,
+        81
+      ],
       "lines": [
         [
           [
-            156,
-            36
+            166,
+            44
           ],
           [
-            204,
-            82
+            192,
+            59
           ],
           [
-            250,
-            109
+            212,
+            81
+          ],
+          [
+            238,
+            108
           ]
         ]
       ]
     },
     "allahuekber-daglari": {
       "coords": [
-        1497,
-        109
+        1534,
+        150
       ],
       "lines": [
         [
           [
-            1455,
-            129
+            1505,
+            172
           ],
           [
-            1499,
-            99
+            1536,
+            140
           ],
           [
-            1508,
-            47
+            1548,
+            122
           ]
         ]
       ]
     },
     "aras-guneyi-daglari": {
       "coords": [
-        1549,
-        225
+        1557,
+        233
       ],
       "lines": [
         [
           [
-            1479,
-            257
+            1472,
+            252
           ],
           [
-            1547,
-            219
+            1555,
+            227
           ],
           [
-            1606,
-            228
+            1585,
+            221
           ],
           [
-            1663,
-            254
+            1635,
+            245
+          ],
+          [
+            1653,
+            267
           ]
         ]
       ]
@@ -5001,16 +5741,440 @@ export const PUBLISHED_DEFAULT_ATLAS_EDITS: Partial<
       "lines": [
         [
           [
-            1354,
-            286
+            1356,
+            282
           ],
           [
             1414,
             264
           ],
           [
-            1476,
+            1435,
+            257
+          ],
+          [
+            1452,
+            265
+          ]
+        ]
+      ]
+    },
+    "mescit-daglari": {
+      "lines": [
+        [
+          [
+            1316,
+            217
+          ],
+          [
+            1361,
+            215
+          ],
+          [
+            1428,
+            154
+          ]
+        ]
+      ]
+    },
+    "munzur-daglari": {
+      "lines": [
+        [
+          [
+            1190,
+            344
+          ],
+          [
+            1222,
+            328
+          ],
+          [
+            1255,
+            316
+          ],
+          [
+            1287,
+            313
+          ]
+        ]
+      ]
+    },
+    "guneydogu-toroslar": {
+      "lines": [
+        [
+          [
+            1249,
+            465
+          ],
+          [
+            1306,
+            427
+          ],
+          [
+            1377,
+            401
+          ],
+          [
+            1425,
+            396
+          ],
+          [
+            1483,
+            399
+          ],
+          [
+            1493,
+            418
+          ],
+          [
+            1486,
+            439
+          ]
+        ]
+      ]
+    },
+    "malatya-daglari": {
+      "coords": [
+        1178,
+        475
+      ],
+      "lines": [
+        [
+          [
+            1133,
+            528
+          ],
+          [
+            1178,
+            471
+          ],
+          [
+            1205,
+            463
+          ]
+        ]
+      ]
+    },
+    "cilo-sat": {
+      "lines": [
+        [
+          [
+            1628,
+            517
+          ],
+          [
+            1653,
+            523
+          ],
+          [
+            1680,
+            524
+          ],
+          [
+            1674,
+            524
+          ],
+          [
+            1704,
+            518
+          ]
+        ]
+      ]
+    },
+    "van-dogusu-daglari": {
+      "coords": [
+        1690,
+        429
+      ],
+      "lines": [
+        [
+          [
+            1709,
+            386
+          ],
+          [
+            1690,
+            439
+          ],
+          [
+            1668,
+            483
+          ]
+        ]
+      ]
+    },
+    "aladaglar": {
+      "coords": [
+        898,
+        533
+      ],
+      "lines": [
+        [
+          [
+            862,
+            571
+          ],
+          [
+            891,
+            522
+          ],
+          [
+            903,
+            508
+          ]
+        ]
+      ]
+    },
+    "tahtali-daglari": {
+      "coords": [
+        983,
+        452
+      ],
+      "lines": [
+        [
+          [
+            915,
+            536
+          ],
+          [
+            945,
+            487
+          ],
+          [
+            979,
+            456
+          ],
+          [
+            1014,
+            422
+          ],
+          [
+            1055,
+            394
+          ]
+        ]
+      ]
+    },
+    "sultan-daglari": {
+      "coords": [
+        536,
+        511
+      ],
+      "lines": [
+        [
+          [
+            494,
+            463
+          ],
+          [
+            534,
+            513
+          ],
+          [
+            558,
+            539
+          ]
+        ]
+      ]
+    },
+    "kaz-daglari": {
+      "coords": [
+        121,
+        318
+      ],
+      "lines": [
+        [
+          [
+            77,
+            328
+          ],
+          [
+            125,
+            318
+          ],
+          [
+            163,
+            321
+          ]
+        ]
+      ]
+    },
+    "samanli-daglari": {
+      "lines": [
+        [
+          [
+            303,
+            223
+          ],
+          [
+            412,
+            210
+          ],
+          [
+            466,
+            212
+          ],
+          [
+            513,
+            209
+          ]
+        ]
+      ]
+    },
+    "kure-daglari": {
+      "lines": [
+        [
+          [
+            634,
+            86
+          ],
+          [
+            698,
+            78
+          ],
+          [
+            767,
+            74
+          ],
+          [
+            831,
+            82
+          ],
+          [
+            892,
+            108
+          ]
+        ]
+      ]
+    },
+    "koroglu-daglari": {
+      "lines": [
+        [
+          [
+            565,
+            224
+          ],
+          [
+            598,
+            219
+          ],
+          [
+            648,
+            202
+          ],
+          [
+            661,
+            211
+          ]
+        ],
+        [
+          [
+            663,
             260
+          ],
+          [
+            672,
+            244
+          ],
+          [
+            681,
+            232
+          ],
+          [
+            690,
+            218
+          ],
+          [
+            709,
+            203
+          ],
+          [
+            724,
+            195
+          ],
+          [
+            739,
+            191
+          ],
+          [
+            755,
+            188
+          ],
+          [
+            772,
+            186
+          ],
+          [
+            789,
+            188
+          ],
+          [
+            806,
+            186
+          ],
+          [
+            810,
+            184
+          ]
+        ]
+      ]
+    },
+    "canik-daglari": {
+      "coords": [
+        1019,
+        195
+      ],
+      "lines": [
+        [
+          [
+            905,
+            132
+          ],
+          [
+            957,
+            172
+          ],
+          [
+            1024,
+            197
+          ],
+          [
+            1063,
+            207
+          ],
+          [
+            1095,
+            186
+          ]
+        ]
+      ]
+    },
+    "otlukbeli-daglari": {
+      "coords": [
+        1261,
+        264
+      ],
+      "lines": [
+        [
+          [
+            1195,
+            267
+          ],
+          [
+            1226,
+            270
+          ],
+          [
+            1260,
+            266
+          ],
+          [
+            1308,
+            244
+          ],
+          [
+            1349,
+            233
           ]
         ]
       ]
@@ -5070,17 +6234,17 @@ export const PUBLISHED_DEFAULT_ATLAS_EDITS: Partial<
     },
     "harran-altinbasak-ovasi": {
       "coords": [
-        1332,
-        662
+        1331,
+        655
       ],
       "zones": [
         {
           "center": [
-            1332,
-            662
+            1331,
+            655
           ],
-          "rx": 48,
-          "ry": 24,
+          "rx": 21,
+          "ry": 34,
           "rotation": 0
         }
       ]
@@ -5167,6 +6331,53 @@ export const PUBLISHED_DEFAULT_ATLAS_EDITS: Partial<
           "rx": 60,
           "ry": 20,
           "rotation": 13
+        }
+      ]
+    },
+    "yuksekova": {
+      "coords": [
+        1831,
+        564
+      ],
+      "zones": [
+        {
+          "center": [
+            1831,
+            564
+          ],
+          "rx": 29,
+          "ry": 19,
+          "rotation": 26
+        }
+      ]
+    },
+    "igdir-ovasi": {
+      "coords": [
+        1838,
+        303
+      ],
+      "zones": [
+        {
+          "center": [
+            1838,
+            303
+          ],
+          "rx": 40,
+          "ry": 18,
+          "rotation": 12
+        }
+      ]
+    },
+    "konya-ovasi": {
+      "zones": [
+        {
+          "center": [
+            710,
+            558
+          ],
+          "rx": 66,
+          "ry": 34,
+          "rotation": 17
         }
       ]
     }
@@ -5287,192 +6498,581 @@ export const PUBLISHED_DEFAULT_ATLAS_EDITS: Partial<
       "lines": [
         [
           [
-            589,
-            723
+            698,
+            637
           ],
           [
-            575,
-            707
+            683,
+            650
           ],
           [
-            568,
-            681
+            663,
+            651
           ],
           [
-            567,
-            674
+            648,
+            661
           ],
           [
-            580,
-            659
-          ],
-          [
-            598,
-            660
-          ],
-          [
-            608,
-            654
-          ],
-          [
-            620,
-            653
+            637,
+            672
           ],
           [
             629,
-            659
+            684
           ],
           [
-            622,
-            719
+            616,
+            697
           ],
           [
-            631,
-            736
-          ],
-          [
-            615,
-            737
-          ],
-          [
-            631,
-            735
-          ],
-          [
-            622,
-            721
+            616,
+            711
           ],
           [
             625,
-            686
+            722
           ],
           [
-            629,
-            658
+            632,
+            738
           ],
           [
-            649,
-            657
+            620,
+            748
           ],
           [
-            673,
-            646
+            616,
+            739
+          ]
+        ],
+        [
+          [
+            584,
+            722
           ],
           [
-            688,
-            648
+            577,
+            709
+          ],
+          [
+            573,
+            691
+          ],
+          [
+            565,
+            675
+          ],
+          [
+            574,
+            660
+          ],
+          [
+            589,
+            660
+          ],
+          [
+            606,
+            653
+          ],
+          [
+            624,
+            651
+          ],
+          [
+            636,
+            659
+          ],
+          [
+            652,
+            659
+          ]
+        ],
+        [
+          [
+            587,
+            691
+          ],
+          [
+            601,
+            688
+          ],
+          [
+            613,
+            679
+          ],
+          [
+            625,
+            669
+          ],
+          [
+            637,
+            660
+          ],
+          [
+            654,
+            656
+          ]
+        ],
+        [
+          [
+            675,
+            652
+          ],
+          [
+            667,
+            664
+          ],
+          [
+            661,
+            678
+          ],
+          [
+            671,
+            699
+          ],
+          [
+            672,
+            710
           ]
         ]
       ]
     },
     "nil": {
+      "coords": [
+        1150,
+        570
+      ],
       "lines": [
         [
-          [1139, 630],
-          [1144, 624],
-          [1145, 613],
-          [1137, 587],
-          [1148, 580],
-          [1148, 553],
-          [1156, 540],
-          [1152, 530],
-          [1143, 536],
-          [1139, 533],
-          [1146, 514],
-          [1151, 500],
-          [1150, 493],
-          [1141, 484],
-          [1147, 461]
+          [
+            1146,
+            461
+          ],
+          [
+            1142,
+            480
+          ],
+          [
+            1148,
+            493
+          ],
+          [
+            1152,
+            509
+          ],
+          [
+            1139,
+            519
+          ],
+          [
+            1142,
+            538
+          ],
+          [
+            1153,
+            531
+          ],
+          [
+            1157,
+            542
+          ],
+          [
+            1150,
+            550
+          ],
+          [
+            1149,
+            566
+          ],
+          [
+            1147,
+            584
+          ],
+          [
+            1137,
+            587
+          ],
+          [
+            1144,
+            603
+          ],
+          [
+            1146,
+            619
+          ],
+          [
+            1141,
+            629
+          ],
+          [
+            1134,
+            640
+          ]
         ]
       ]
     },
     "yenisey": {
-      "coords": [1453, 247],
+      "coords": [
+        1453,
+        247
+      ],
       "lines": [
         [
-          [1510, 327],
-          [1497, 330],
-          [1473, 325],
-          [1466, 302],
-          [1479, 291],
-          [1474, 273],
-          [1529, 275],
-          [1533, 291],
-          [1541, 313],
-          [1528, 276],
-          [1473, 271],
-          [1471, 270],
-          [1464, 258],
-          [1456, 243],
-          [1447, 231],
-          [1449, 215],
-          [1443, 195],
-          [1437, 174],
-          [1447, 215],
-          [1481, 224],
-          [1523, 227],
-          [1536, 230],
-          [1548, 228],
-          [1563, 236],
-          [1558, 251],
-          [1563, 270],
-          [1554, 283]
+          [
+            1510,
+            327
+          ],
+          [
+            1497,
+            330
+          ],
+          [
+            1473,
+            325
+          ],
+          [
+            1466,
+            302
+          ],
+          [
+            1479,
+            291
+          ],
+          [
+            1474,
+            273
+          ],
+          [
+            1529,
+            275
+          ],
+          [
+            1533,
+            291
+          ],
+          [
+            1541,
+            313
+          ],
+          [
+            1528,
+            276
+          ],
+          [
+            1473,
+            271
+          ],
+          [
+            1471,
+            270
+          ],
+          [
+            1464,
+            258
+          ],
+          [
+            1456,
+            243
+          ],
+          [
+            1447,
+            231
+          ],
+          [
+            1449,
+            215
+          ],
+          [
+            1443,
+            195
+          ],
+          [
+            1437,
+            174
+          ],
+          [
+            1447,
+            215
+          ],
+          [
+            1481,
+            224
+          ],
+          [
+            1523,
+            227
+          ],
+          [
+            1536,
+            230
+          ],
+          [
+            1548,
+            228
+          ],
+          [
+            1563,
+            236
+          ],
+          [
+            1558,
+            251
+          ],
+          [
+            1563,
+            270
+          ],
+          [
+            1554,
+            283
+          ]
         ]
       ]
     },
     "dinyester": {
       "lines": [
         [
-          [1088, 342],
-          [1100, 350],
-          [1112, 360],
-          [1126, 372]
+          [
+            1088,
+            342
+          ],
+          [
+            1100,
+            350
+          ],
+          [
+            1112,
+            360
+          ],
+          [
+            1126,
+            372
+          ]
         ]
       ]
     },
     "kongo": {
-      "coords": [1074, 660],
+      "coords": [
+        1074,
+        660
+      ],
       "lines": [
         [
-          [1086, 697],
-          [1091, 696],
-          [1088, 674],
-          [1083, 669],
-          [1083, 660],
-          [1062, 649],
-          [1074, 625],
-          [1095, 626],
-          [1116, 633],
-          [1117, 664],
-          [1113, 632],
-          [1076, 626],
-          [1077, 617],
-          [1109, 614],
-          [1127, 617],
-          [1113, 616],
-          [1097, 611],
-          [1077, 611],
-          [1070, 655],
-          [1059, 659],
-          [1040, 673]
+          [
+            1086,
+            697
+          ],
+          [
+            1091,
+            696
+          ],
+          [
+            1088,
+            674
+          ],
+          [
+            1083,
+            669
+          ],
+          [
+            1083,
+            660
+          ],
+          [
+            1062,
+            649
+          ],
+          [
+            1074,
+            625
+          ],
+          [
+            1095,
+            626
+          ],
+          [
+            1116,
+            633
+          ],
+          [
+            1117,
+            664
+          ],
+          [
+            1113,
+            632
+          ],
+          [
+            1076,
+            626
+          ],
+          [
+            1077,
+            617
+          ],
+          [
+            1109,
+            614
+          ],
+          [
+            1127,
+            617
+          ],
+          [
+            1113,
+            616
+          ],
+          [
+            1097,
+            611
+          ],
+          [
+            1077,
+            611
+          ],
+          [
+            1070,
+            655
+          ],
+          [
+            1059,
+            659
+          ],
+          [
+            1040,
+            673
+          ]
         ]
       ]
     },
     "nijer": {
-      "coords": [971, 549],
+      "coords": [
+        971,
+        549
+      ],
       "lines": [
         [
-          [940, 584],
-          [939, 563],
-          [949, 562],
-          [950, 547],
-          [959, 540],
-          [967, 540],
-          [996, 575],
-          [998, 582],
-          [1006, 588],
-          [1008, 602],
-          [1005, 608]
+          [
+            940,
+            584
+          ],
+          [
+            939,
+            563
+          ],
+          [
+            949,
+            562
+          ],
+          [
+            950,
+            547
+          ],
+          [
+            959,
+            540
+          ],
+          [
+            967,
+            540
+          ],
+          [
+            996,
+            575
+          ],
+          [
+            998,
+            582
+          ],
+          [
+            1006,
+            588
+          ],
+          [
+            1008,
+            602
+          ],
+          [
+            1005,
+            608
+          ]
+        ]
+      ]
+    },
+    "parana": {
+      "coords": [
+        772,
+        852
+      ],
+      "lines": [
+        [
+          [
+            662,
+            717
+          ],
+          [
+            666,
+            726
+          ],
+          [
+            656,
+            745
+          ],
+          [
+            655,
+            761
+          ],
+          [
+            658,
+            780
+          ],
+          [
+            650,
+            793
+          ],
+          [
+            644,
+            809
+          ],
+          [
+            640,
+            825
+          ],
+          [
+            653,
+            833
+          ],
+          [
+            657,
+            833
+          ]
+        ],
+        [
+          [
+            653,
+            794
+          ],
+          [
+            669,
+            789
+          ],
+          [
+            681,
+            779
+          ],
+          [
+            692,
+            766
+          ],
+          [
+            706,
+            766
+          ],
+          [
+            711,
+            768
+          ]
         ]
       ]
     }

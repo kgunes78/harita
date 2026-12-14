@@ -345,6 +345,32 @@ export function shouldApplyRemoteSiteState(
 }
 
 /**
+ * Decides whether a browser whose localStorage was seeded from an older build
+ * (`storedDefaultsVersion !== publishedDefaultsVersion`) should adopt the newly
+ * baked published defaults on startup. Never overwrites edits from a newer
+ * confirmed live Admin sync (`localConfirmedSyncIso > publishedDefaultsVersion`).
+ */
+export function shouldAdoptPublishedDefaults(
+  storedDefaultsVersion: string | null | undefined,
+  publishedDefaultsVersion: string,
+  localConfirmedSyncIso?: string | null
+): boolean {
+  if (storedDefaultsVersion === publishedDefaultsVersion) return false;
+  if (localConfirmedSyncIso) {
+    const confirmedMs = Date.parse(localConfirmedSyncIso);
+    const defaultsMs = Date.parse(publishedDefaultsVersion);
+    if (
+      !Number.isNaN(confirmedMs) &&
+      !Number.isNaN(defaultsMs) &&
+      confirmedMs > defaultsMs
+    ) {
+      return false;
+    }
+  }
+  return true;
+}
+
+/**
  * Strictly validates and sanitizes an incoming site-state payload before
  * persisting to Cloudflare KV or serving to visitors.
  */

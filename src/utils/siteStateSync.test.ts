@@ -16,6 +16,7 @@ import {
   handleCloudflareSiteStateRequest,
   isPreviewHostname,
   sanitizeLiveSiteState,
+  shouldAdoptPublishedDefaults,
   shouldApplyRemoteSiteState,
   type SiteStateKvNamespace,
 } from './siteStateSync';
@@ -214,9 +215,53 @@ const SAMPLE_PNG_BASE64 =
 const SAMPLE_PNG_DATA_URI = `data:image/png;base64,${SAMPLE_PNG_BASE64}`;
 
 test('shouldApplyRemoteSiteState handles real-world timestamps, clock skew, and brief KV edge lag', () => {
-  // Baked defaults version must stay anchored in the past so real Cloudflare Workers saves always apply
+  // Baked defaults version must never be in the future relative to real time
   assert.ok(
-    Date.parse(PUBLISHED_DEFAULTS_VERSION) <= Date.parse('2026-01-01T00:00:00.000Z')
+    Date.parse(PUBLISHED_DEFAULTS_VERSION) <= Date.now() + 60_000
+  );
+  // Older remote KV snapshot (2026-12-12) must NOT overwrite freshly baked 2026-12-14 maps
+  assert.equal(
+    shouldApplyRemoteSiteState(
+      '2026-12-12T14:57:28.229Z',
+      PUBLISHED_DEFAULTS_VERSION,
+      { nowMs: Date.parse('2026-12-14T17:40:00.000Z') }
+    ),
+    false
+  );
+  // Any subsequent live Admin Panel save after baked defaults MUST apply immediately
+  assert.equal(
+    shouldApplyRemoteSiteState(
+      '2026-12-14T17:41:00.000Z',
+      PUBLISHED_DEFAULTS_VERSION,
+      { nowMs: Date.parse('2026-12-14T17:42:00.000Z') }
+    ),
+    true
+  );
+
+  // shouldAdoptPublishedDefaults upgrades older cached localStorage builds while protecting newer live saves
+  assert.equal(
+    shouldAdoptPublishedDefaults(
+      '2025-01-01T00:00:00.000Z',
+      PUBLISHED_DEFAULTS_VERSION,
+      '2026-12-12T14:57:28.229Z'
+    ),
+    true
+  );
+  assert.equal(
+    shouldAdoptPublishedDefaults(
+      PUBLISHED_DEFAULTS_VERSION,
+      PUBLISHED_DEFAULTS_VERSION,
+      '2026-12-12T14:57:28.229Z'
+    ),
+    false
+  );
+  assert.equal(
+    shouldAdoptPublishedDefaults(
+      '2025-01-01T00:00:00.000Z',
+      PUBLISHED_DEFAULTS_VERSION,
+      '2026-12-14T18:00:00.000Z'
+    ),
+    false
   );
 
   const bakedVersion = '2025-01-01T00:00:00.000Z';

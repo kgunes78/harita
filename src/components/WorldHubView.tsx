@@ -37,19 +37,37 @@ export function WorldHubView({
   const worldModules = modules.filter((m) => m.scope === 'dunya');
 
   return (
-    <div className="mx-auto max-w-[1440px] px-4 py-8 sm:px-6 lg:px-8 space-y-8">
-      <section aria-labelledby="world-atlas-heading" className="space-y-6">
+    <div className="mx-auto max-w-[1440px] px-4 py-8 sm:px-6 lg:px-8 space-y-10">
+      {/* Top Action Bar for Dünya Coğrafyası */}
+      <section
+        data-theme-card="true"
+        className="rounded-xl border border-slate-200 bg-white p-6 sm:p-8 dark:border-slate-800 dark:bg-slate-900"
+      >
+        <div className="flex flex-wrap items-center justify-between gap-6">
+          <div>
+            <h1 className="text-2xl sm:text-3xl font-bold tracking-tight text-slate-900 dark:text-white">
+              Dünya Coğrafya Haritaları Çalışma Merkezi
+            </h1>
+            <p className="mt-2 max-w-2xl text-sm text-slate-600 dark:text-slate-300">
+              Dünyanın önemli akarsuları, gölleri, dağları, deniz ve körfezleri, kanal ve boğazları,
+              ülkeleri, önemli bölgeleri ile çöllerini etkileşimli dilsiz haritalar üzerinde eşleştirerek öğrenin.
+            </p>
+          </div>
+        </div>
+      </section>
+
+      <section aria-labelledby="world-atlas-heading" className="space-y-5">
         <div className="flex flex-wrap items-end justify-between gap-4 border-b border-slate-400/60 pb-4 dark:border-slate-800">
           <div>
             <p className="text-xs font-semibold text-teal-800 dark:text-teal-400">
               Bölüm 02 · Küresel Coğrafya
             </p>
-            <h1
+            <h2
               id="world-atlas-heading"
-              className="mt-1 text-2xl sm:text-3xl font-bold tracking-tight text-slate-900 dark:text-white"
+              className="mt-1 text-2xl font-bold tracking-tight text-slate-900 dark:text-white"
             >
               Dünya Coğrafyası Modülleri
-            </h1>
+            </h2>
           </div>
           <p className="text-sm text-slate-700 dark:text-slate-400">
             {worldModules.length} etkileşimli Dünya harita modülü · Harita eşleştirme ve konu kartları
@@ -89,9 +107,9 @@ export function WorldHubView({
                       </span>
                       <Icon className={`h-4 w-4 shrink-0 ${pastel.icon}`} />
                     </div>
-                    <h2 className="mt-2 text-lg font-bold text-slate-900 dark:text-white">
+                    <h3 className="mt-2 text-lg font-bold text-slate-900 dark:text-white">
                       {mod.title}
-                    </h2>
+                    </h3>
                     <p className="mt-1.5 text-sm text-slate-600 dark:text-slate-300 leading-relaxed">
                       {mod.shortSubtitle}
                     </p>

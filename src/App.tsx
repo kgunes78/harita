@@ -120,6 +120,7 @@ import {
 import {
   LIVE_SYNC_CONFIRMED_AT_STORAGE_KEY,
   isPreviewHostname,
+  shouldAdoptPublishedDefaults,
   shouldApplyRemoteSiteState,
   type LiveSiteState,
   type LiveSiteStateApiResponse,
@@ -335,21 +336,33 @@ export default function App() {
       if (typeof window === 'undefined') {
         return { ...PUBLISHED_DEFAULT_ATLAS_CATALOG_OVERRIDES };
       }
+      const storedVersion = window.localStorage.getItem(
+        PUBLISHED_DEFAULTS_VERSION_STORAGE_KEY
+      );
+      const localConfirmedSyncIso = window.localStorage.getItem(
+        LIVE_SYNC_CONFIRMED_AT_STORAGE_KEY
+      );
+      if (
+        shouldAdoptPublishedDefaults(
+          storedVersion,
+          PUBLISHED_DEFAULTS_VERSION,
+          localConfirmedSyncIso
+        )
+      ) {
+        try {
+          // Clear stale cached pin overrides from older builds so newly baked
+          // built-in map geometries take effect immediately on upgrade.
+          window.localStorage.removeItem(ATLAS_PINS_STORAGE_KEY);
+        } catch {
+          // Ignore storage errors
+        }
+        return { ...PUBLISHED_DEFAULT_ATLAS_CATALOG_OVERRIDES };
+      }
       const raw = window.localStorage.getItem(ATLAS_CATALOG_STORAGE_KEY);
       if (raw === null) {
         return { ...PUBLISHED_DEFAULT_ATLAS_CATALOG_OVERRIDES };
       }
-      const parsed = parseAtlasCatalogOverrides(raw);
-      const storedVersion = window.localStorage.getItem(
-        PUBLISHED_DEFAULTS_VERSION_STORAGE_KEY
-      );
-      if (
-        Object.keys(parsed).length === 0 &&
-        storedVersion !== PUBLISHED_DEFAULTS_VERSION
-      ) {
-        return { ...PUBLISHED_DEFAULT_ATLAS_CATALOG_OVERRIDES };
-      }
-      return parsed;
+      return parseAtlasCatalogOverrides(raw);
     });
 
   const [customModules, setCustomModules] = useState<CustomModuleRecord[]>(() => {
