@@ -350,12 +350,28 @@ async function startServer() {
     app.use(vite.middlewares);
   } else {
     const distDir = path.resolve(__dirname, 'dist');
-    app.use(express.static(distDir));
+    app.use(
+      express.static(distDir, {
+        setHeaders(res, filePath) {
+          if (/[\\/]assets[\\/].+-[A-Za-z0-9_-]{6,}\.(js|css)$/.test(filePath)) {
+            res.setHeader('Cache-Control', 'public, max-age=31536000, immutable');
+          } else if (/\.(jpg|jpeg|png|webp|gif|svg|ico)$/i.test(filePath)) {
+            res.setHeader(
+              'Cache-Control',
+              'public, max-age=604800, stale-while-revalidate=2592000'
+            );
+          } else if (filePath.endsWith('.html')) {
+            res.setHeader('Cache-Control', 'no-cache, no-store, must-revalidate');
+          }
+        },
+      })
+    );
     app.get('*', (req: Request, res: Response) => {
       if (req.path.startsWith('/api/')) {
         res.status(404).json({ message: 'Not found' });
         return;
       }
+      res.setHeader('Cache-Control', 'no-cache, no-store, must-revalidate');
       res.sendFile(path.join(distDir, 'index.html'));
     });
   }

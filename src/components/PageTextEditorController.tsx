@@ -383,9 +383,30 @@ export function PageTextEditorController({
         }
       };
 
+      const walkerFilter: NodeFilter = {
+        acceptNode(node: Node): number {
+          const el = node as HTMLElement;
+          const tag = el.tagName;
+          if (
+            tag === 'SVG' ||
+            tag === 'SCRIPT' ||
+            tag === 'STYLE' ||
+            tag === 'NOSCRIPT' ||
+            el.dataset?.textEditorUi === 'true'
+          ) {
+            return NodeFilter.FILTER_REJECT;
+          }
+          return NodeFilter.FILTER_ACCEPT;
+        },
+      };
+
       for (const root of roots) {
         processElement(root as HTMLElement);
-        const walker = document.createTreeWalker(root, NodeFilter.SHOW_ELEMENT);
+        const walker = document.createTreeWalker(
+          root,
+          NodeFilter.SHOW_ELEMENT,
+          walkerFilter
+        );
         let node = walker.nextNode();
         while (node) {
           processElement(node as HTMLElement);
@@ -397,8 +418,19 @@ export function PageTextEditorController({
     }
   }, []);
 
+  const hasAnyOverrides =
+    Object.keys(overrides).length > 0 ||
+    Object.keys(hiddenBlocks).length > 0 ||
+    Object.keys(imageOverrides).length > 0;
+
   useEffect(() => {
+    // Always run one pass so removing the last override cleanly restores defaults,
+    // then skip attaching a continuous MutationObserver when not editing and no overrides exist.
     syncDomOverrides();
+    if (!isEditMode && !hasAnyOverrides) {
+      return;
+    }
+
     let rafId: number | null = null;
     const scheduleSync = () => {
       if (rafId !== null) return;
@@ -414,7 +446,7 @@ export function PageTextEditorController({
       observer.observe(root, {
         childList: true,
         subtree: true,
-        characterData: true,
+        characterData: isEditMode,
       });
     }
 
@@ -422,7 +454,15 @@ export function PageTextEditorController({
       observer.disconnect();
       if (rafId !== null) window.cancelAnimationFrame(rafId);
     };
-  }, [scopeKey, overrides, hiddenBlocks, imageOverrides, isEditMode, syncDomOverrides]);
+  }, [
+    scopeKey,
+    overrides,
+    hiddenBlocks,
+    imageOverrides,
+    isEditMode,
+    hasAnyOverrides,
+    syncDomOverrides,
+  ]);
 
   useEffect(() => {
     const root = document.documentElement;

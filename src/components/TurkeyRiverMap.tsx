@@ -32,7 +32,7 @@ import {
   simplifyPolyline,
   translateRiverGeometry,
 } from '../utils/gameEngine';
-import { EDITOR_MAX_ZOOM, stepMapZoom } from '../utils/atlasMapEngine';
+import { EDITOR_MAX_ZOOM, stepMapZoom } from '../utils/atlasStorage';
 import { useMobileLandscapeContext } from '../hooks/useMobileLandscape';
 
 interface TurkeyRiverMapProps {

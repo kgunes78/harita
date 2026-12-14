@@ -1,6 +1,6 @@
 import type { AtlasFeatureOverride, RiverGeometry } from '../types/geography';
 import { parseCustomGeometry } from './gameEngine';
-import { parseCustomAtlasEdits } from './atlasMapEngine';
+import { parseCustomAtlasEdits } from './atlasStorage';
 import {
   EMPTY_RIVER_CATALOG_OVERRIDES,
   parseAtlasCatalogOverrides,

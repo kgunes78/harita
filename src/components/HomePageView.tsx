@@ -50,7 +50,7 @@ export function HomePageView({
   onNavigateTab,
 }: HomePageViewProps) {
   const defaultHeroSrc = '/assets/covers/home-hero-cover.jpg';
-  const defaultTurkeySrc = '/assets/aistudio/image_1a02e57b.png';
+  const defaultTurkeySrc = '/assets/covers/home-turkey-cover.jpg';
   const defaultWorldSrc = '/src/assets/images/world_atlas_landforms_1795893175242.jpg';
 
   const heroSrc = imageOverrides['img::home:hero-cover']?.src ?? defaultHeroSrc;
@@ -130,6 +130,8 @@ export function HomePageView({
               data-image-orig={defaultHeroSrc}
               data-image-label="Anasayfa Kapak Görseli"
               referrerPolicy="no-referrer"
+              fetchPriority="high"
+              decoding="async"
               onError={() => setHeroImgFailed(true)}
               className="h-full w-full object-cover"
             />
@@ -180,6 +182,7 @@ export function HomePageView({
               data-image-orig={defaultTurkeySrc}
               data-image-label="Türkiye Coğrafyası Kart Görseli"
               referrerPolicy="no-referrer"
+              decoding="async"
               className="h-full w-full object-cover object-[50%_38%] transition-transform duration-300 group-hover:scale-105"
             />
             <div className="absolute inset-0 bg-gradient-to-t from-slate-950/85 via-slate-950/30 to-transparent" />
@@ -239,6 +242,7 @@ export function HomePageView({
               data-image-key="home:world-cover"
               data-image-orig={defaultWorldSrc}
               data-image-label="Dünya Coğrafyası Kart Görseli"
+              decoding="async"
               className="h-full w-full object-cover transition-transform duration-300 group-hover:scale-105"
             />
             <div className="absolute inset-0 bg-gradient-to-t from-slate-950/75 via-slate-950/15 to-transparent" />

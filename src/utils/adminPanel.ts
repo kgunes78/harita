@@ -3,7 +3,7 @@ import type {
   AtlasModuleId,
   RiverGeometry,
 } from '../types/geography';
-import { parseCustomAtlasEdits } from './atlasMapEngine';
+import { parseCustomAtlasEdits } from './atlasStorage';
 import { parseCustomGeometry } from './gameEngine';
 import {
   parseHiddenBlocks,

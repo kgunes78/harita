@@ -95,6 +95,8 @@ export function TurkeyHubView({
                       data-image-orig={mod.coverImage}
                       data-image-label={`${mod.title} Kapak Görseli`}
                       referrerPolicy="no-referrer"
+                      loading={idx < 3 ? 'eager' : 'lazy'}
+                      decoding="async"
                       className="h-full w-full object-cover transition-transform duration-300 group-hover:scale-105"
                     />
                   </div>

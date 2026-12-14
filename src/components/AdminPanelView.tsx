@@ -35,7 +35,7 @@ import {
   CUSTOM_MODULE_BASE_MAPS,
   type CustomModuleBaseMapPresetId,
 } from '../utils/mapCatalogOverrides';
-import { ATLAS_PINS_STORAGE_KEY, parseCustomAtlasEdits } from '../utils/atlasMapEngine';
+import { ATLAS_PINS_STORAGE_KEY, parseCustomAtlasEdits } from '../utils/atlasStorage';
 import {
   buildAdminBackupJson,
   countEditsForModule,
@@ -75,7 +75,7 @@ const HOME_COVER_SLOTS: ManagedCoverSlot[] = [
     key: 'img::home:turkey-cover',
     label: 'Türkiye Coğrafyası Kart Görseli',
     group: 'Anasayfa',
-    defaultSrc: '/assets/aistudio/image_1a02e57b.png',
+    defaultSrc: '/assets/covers/home-turkey-cover.jpg',
   },
   {
     key: 'img::home:world-cover',

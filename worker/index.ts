@@ -53,6 +53,28 @@ export default {
         headers,
       });
     }
+
+    if (assetResponse.ok) {
+      const pathname = url.pathname;
+      const isHashedBundle =
+        /^\/assets\/.+-[A-Za-z0-9_-]{6,}\.(js|css)$/.test(pathname);
+      const isStaticImage = /\.(jpg|jpeg|png|webp|gif|svg|ico)$/i.test(pathname);
+      if (isHashedBundle || isStaticImage) {
+        const headers = new Headers(assetResponse.headers);
+        headers.set(
+          'Cache-Control',
+          isHashedBundle
+            ? 'public, max-age=31536000, immutable'
+            : 'public, max-age=604800, stale-while-revalidate=2592000'
+        );
+        return new Response(assetResponse.body, {
+          status: assetResponse.status,
+          statusText: assetResponse.statusText,
+          headers,
+        });
+      }
+    }
+
     return assetResponse;
   },
 };

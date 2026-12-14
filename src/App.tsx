@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import { Suspense, lazy, useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { Globe2, Home, Mail, Map as MapIcon } from 'lucide-react';
 import type {
   AtlasModuleData,
@@ -59,18 +59,39 @@ import {
 } from './hooks/useMobileLandscape';
 import { Navbar } from './components/Navbar';
 import { HomePageView } from './components/HomePageView';
-import { TurkeyHubView } from './components/TurkeyHubView';
-import { WorldHubView } from './components/WorldHubView';
-import { AtlasModuleView } from './components/AtlasModuleView';
-import { LearningPathView } from './components/LearningPathView';
-import { GameArenaView } from './components/GameArenaView';
-import { RiverGuideView } from './components/RiverGuideView';
-import { ProgressView } from './components/ProgressView';
 import { PageTextEditorController } from './components/PageTextEditorController';
-import { AdminPinGate } from './components/AdminPinGate';
-import { AdminPanelView } from './components/AdminPanelView';
-import { ConfettiBurst } from './components/ConfettiBurst';
 import type { AdminPinSource } from './utils/adminServerAuth';
+
+const TurkeyHubView = lazy(() =>
+  import('./components/TurkeyHubView').then((m) => ({ default: m.TurkeyHubView }))
+);
+const WorldHubView = lazy(() =>
+  import('./components/WorldHubView').then((m) => ({ default: m.WorldHubView }))
+);
+const AtlasModuleView = lazy(() =>
+  import('./components/AtlasModuleView').then((m) => ({ default: m.AtlasModuleView }))
+);
+const LearningPathView = lazy(() =>
+  import('./components/LearningPathView').then((m) => ({ default: m.LearningPathView }))
+);
+const GameArenaView = lazy(() =>
+  import('./components/GameArenaView').then((m) => ({ default: m.GameArenaView }))
+);
+const RiverGuideView = lazy(() =>
+  import('./components/RiverGuideView').then((m) => ({ default: m.RiverGuideView }))
+);
+const ProgressView = lazy(() =>
+  import('./components/ProgressView').then((m) => ({ default: m.ProgressView }))
+);
+const AdminPinGate = lazy(() =>
+  import('./components/AdminPinGate').then((m) => ({ default: m.AdminPinGate }))
+);
+const AdminPanelView = lazy(() =>
+  import('./components/AdminPanelView').then((m) => ({ default: m.AdminPanelView }))
+);
+const ConfettiBurst = lazy(() =>
+  import('./components/ConfettiBurst').then((m) => ({ default: m.ConfettiBurst }))
+);
 import { SOUND_STORAGE_KEY, parseStoredSoundEnabled } from './utils/sound';
 import {
   HIDDEN_BLOCKS_STORAGE_KEY,
@@ -95,7 +116,7 @@ import {
 import {
   ATLAS_PINS_STORAGE_KEY,
   parseCustomAtlasEdits,
-} from './utils/atlasMapEngine';
+} from './utils/atlasStorage';
 import {
   LIVE_SYNC_CONFIRMED_AT_STORAGE_KEY,
   isPreviewHostname,
@@ -840,9 +861,14 @@ export default function App() {
   // Hydrate published live state from Cloudflare KV / backend on startup
   useEffect(() => {
     let cancelled = false;
+    const controller = new AbortController();
+    const timeoutId = window.setTimeout(() => controller.abort(), 6000);
     (async () => {
       try {
-        const res = await fetch('/api/site-state', { cache: 'no-store' });
+        const res = await fetch('/api/site-state', {
+          cache: 'no-store',
+          signal: controller.signal,
+        });
         if (!res.ok || cancelled) return;
         const data = (await res.json()) as LiveSiteStateApiResponse;
         if (cancelled) return;
@@ -909,11 +935,14 @@ export default function App() {
       } catch {
         // Fallback silently to built-in defaults + localStorage
       } finally {
+        window.clearTimeout(timeoutId);
         hasHydratedRemoteRef.current = true;
       }
     })();
     return () => {
       cancelled = true;
+      window.clearTimeout(timeoutId);
+      controller.abort();
     };
   }, []);
 
@@ -1317,7 +1346,11 @@ export default function App() {
 
   return (
     <MobileLandscapeContext.Provider value={mobileLandscape}>
-      <ConfettiBurst burstKey={confettiBurstKey} />
+      {confettiBurstKey > 0 && (
+        <Suspense fallback={null}>
+          <ConfettiBurst burstKey={confettiBurstKey} />
+        </Suspense>
+      )}
       <div
         ref={shellRef}
         data-mobile-landscape={mobileLandscape.isMobileLandscape ? 'true' : 'false'}
@@ -1390,6 +1423,16 @@ export default function App() {
             />
           )}
 
+          <Suspense
+            fallback={
+              <div className="mx-auto flex min-h-[45vh] max-w-[1440px] items-center justify-center px-4 py-12">
+                <div className="flex items-center gap-3 rounded-xl border border-slate-200 bg-white px-5 py-3 text-sm font-medium text-slate-600 shadow-xs dark:border-slate-800 dark:bg-slate-900 dark:text-slate-300">
+                  <span className="h-4 w-4 animate-spin rounded-full border-2 border-sky-600 border-t-transparent" />
+                  <span>Modül yükleniyor...</span>
+                </div>
+              </div>
+            }
+          >
           {activeTab === 'turkiye' && (
             <TurkeyHubView
               modules={allModules}
@@ -1576,6 +1619,7 @@ export default function App() {
                 onLogout={handleAdminLogout}
               />
             ))}
+          </Suspense>
         </main>
 
         <footer
