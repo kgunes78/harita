@@ -99,6 +99,7 @@ interface AtlasModuleViewProps {
       category: string;
       region?: string;
       shape: 'zone' | 'line' | 'point';
+      mapConfig: AtlasModuleMapConfig;
     }
   ) => string | null;
   onUpdateAtlasItemMeta?: (
@@ -1630,7 +1631,7 @@ export function AtlasModuleView({
 
                         const handleCreateAtlasFeature = (e: React.FormEvent) => {
                           e.preventDefault();
-                          if (!onAddAtlasItem) return;
+                          if (!onAddAtlasItem || !baseMapConfig) return;
                           const trimmed = newFeatureName.trim();
                           if (!trimmed) return;
                           const createdId = onAddAtlasItem(module.id, {
@@ -1638,6 +1639,7 @@ export function AtlasModuleView({
                             category: newFeatureCategory.trim() || effectiveCategories[0] || 'Genel',
                             region: newFeatureRegion.trim() || undefined,
                             shape: newFeatureShape,
+                            mapConfig: baseMapConfig,
                           });
                           if (createdId) {
                             setEditorSelectedEntryId(createdId);

@@ -112,8 +112,8 @@ export function HomePageView({
                 'mint'
               )}`}
             >
-              <Globe2 className="h-4 w-4" />
               <span>Dünya Coğrafyasına Git</span>
+              <ArrowRight className="h-4 w-4" />
             </button>
           </div>
         </div>
@@ -248,10 +248,11 @@ export function HomePageView({
               data-image-key="home:world-cover"
               data-image-orig={defaultWorldSrc}
               data-image-label="Dünya Coğrafyası Kart Görseli"
+              referrerPolicy="no-referrer"
               decoding="async"
               className="h-full w-full object-cover transition-transform duration-300 group-hover:scale-105"
             />
-            <div className="absolute inset-0 bg-gradient-to-t from-slate-950/75 via-slate-950/15 to-transparent" />
+            <div className="absolute inset-0 bg-gradient-to-t from-slate-950/85 via-slate-950/30 to-transparent" />
             <div className="absolute inset-x-0 bottom-0 p-5 text-white">
               <p className="text-xs font-semibold text-teal-200">
                 Bölüm 02 · Küresel Coğrafya

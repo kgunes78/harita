@@ -21,7 +21,6 @@ import {
   parseStoredProgress,
 } from './utils/gameEngine';
 import { ATLAS_MODULES, ATLAS_MODULES_BY_ID } from './data/atlasModules';
-import { ATLAS_MAP_CONFIGS } from './data/atlasMapFeatures';
 import { RIVERS } from './data/rivers';
 import {
   ATLAS_CATALOG_STORAGE_KEY,
@@ -522,14 +521,11 @@ export default function App() {
         category: string;
         region?: string;
         shape: 'zone' | 'line' | 'point';
+        mapConfig: AtlasModuleMapConfig;
       }
     ): string | null => {
       const mod = allModulesById[moduleId];
-      const baseConfig =
-        customMapConfigsById[moduleId] ??
-        (moduleId !== 'turkiye-akarsulari'
-          ? ATLAS_MAP_CONFIGS[moduleId as Exclude<BuiltInAtlasModuleId, 'turkiye-akarsulari'>]
-          : undefined);
+      const baseConfig = customMapConfigsById[moduleId] ?? params.mapConfig;
       if (!mod || !baseConfig) return null;
 
       const currentOverride =
@@ -644,6 +640,7 @@ export default function App() {
     root.style.setProperty('--site-bg', clean.background);
     root.style.setProperty('--site-card-bg', clean.card);
     root.style.setProperty('--site-heading-color', clean.heading);
+    root.style.setProperty('--site-navbar-bg', clean.navbar);
     const themeMeta = document.querySelector('meta[name="theme-color"]');
     if (themeMeta) {
       themeMeta.setAttribute('content', darkMode ? '#020617' : clean.background);

@@ -11,6 +11,7 @@ import {
   CARD_COLOR_SCALE,
   DEFAULT_SITE_THEME,
   HEADING_COLOR_SCALE,
+  NAVBAR_COLOR_SCALE,
   SITE_THEME_PRESETS,
   findSwatchName,
   getContrastFeedback,
@@ -203,6 +204,10 @@ export function AdminThemeSection({
     siteTheme.heading,
     siteTheme.card
   );
+  const navbarHeadingContrast = getContrastFeedback(
+    siteTheme.heading,
+    siteTheme.navbar
+  );
   const groundHeadingContrast = getContrastFeedback(
     siteTheme.heading,
     siteTheme.background
@@ -231,7 +236,7 @@ export function AdminThemeSection({
               Tema &amp; Renk Skalası
             </h2>
             <p className="mt-0.5 text-xs text-slate-600 dark:text-slate-400">
-              Sitenin zemin, modül kartı ve başlık renklerini anlık olarak değiştirin. Seçimleriniz canlı siteye otomatik kaydedilir.
+              Sitenin üst menü çubuğu, zemin, modül kartı ve başlık renklerini anlık olarak değiştirin. Seçimleriniz canlı siteye otomatik kaydedilir.
             </p>
           </div>
         </div>
@@ -252,13 +257,39 @@ export function AdminThemeSection({
         {/* Live Mini Preview */}
         <div
           data-testid="admin-theme-preview"
-          className="lg:col-span-7 rounded-xl border border-slate-300/90 p-5 transition-colors"
+          className="lg:col-span-7 overflow-hidden rounded-xl border border-slate-300/90 transition-colors"
           style={{ backgroundColor: siteTheme.background }}
         >
+          {/* Mini Navbar Preview */}
+          <div
+            data-testid="admin-theme-preview-navbar"
+            className="flex flex-wrap items-center justify-between gap-2 border-b border-slate-300/80 px-4 py-2.5 transition-colors"
+            style={{ backgroundColor: siteTheme.navbar }}
+          >
+            <span
+              className="text-sm font-bold tracking-tight transition-colors"
+              style={{ color: siteTheme.heading }}
+            >
+              Coğrafya Atlası
+            </span>
+            <div className="flex items-center gap-1.5 text-[10px] font-semibold">
+              <span className="rounded-md border border-violet-300 bg-violet-100 px-2 py-0.5 text-violet-900">
+                Anasayfa
+              </span>
+              <span className="rounded-md border border-sky-300 bg-sky-100 px-2 py-0.5 text-sky-900">
+                Türkiye
+              </span>
+              <span className="rounded-md border border-emerald-300 bg-emerald-100 px-2 py-0.5 text-emerald-900">
+                Dünya
+              </span>
+            </div>
+          </div>
+
+          <div className="p-5">
           <div className="flex flex-wrap items-center justify-between gap-2 pb-3">
             <div>
               <p className="text-[11px] font-semibold text-sky-800">
-                Canlı Önizleme · Zemin &amp; Başlık
+                Canlı Önizleme · Üst Menü, Zemin &amp; Kart
               </p>
               <h3
                 data-keep-heading-color="true"
@@ -271,12 +302,21 @@ export function AdminThemeSection({
             <div className="flex flex-wrap items-center gap-1.5">
               <span
                 className={`rounded-md px-2 py-0.5 text-[11px] font-semibold ${
+                  navbarHeadingContrast.level === 'dusuk'
+                    ? 'bg-rose-100 text-rose-800'
+                    : 'bg-sky-100 text-sky-900'
+                }`}
+              >
+                Üst Menü: {navbarHeadingContrast.label} ({navbarHeadingContrast.ratio}:1)
+              </span>
+              <span
+                className={`rounded-md px-2 py-0.5 text-[11px] font-semibold ${
                   cardHeadingContrast.level === 'dusuk'
                     ? 'bg-rose-100 text-rose-800'
                     : 'bg-emerald-100 text-emerald-800'
                 }`}
               >
-                Kart Kontrastı: {cardHeadingContrast.label} ({cardHeadingContrast.ratio}:1)
+                Kart: {cardHeadingContrast.label} ({cardHeadingContrast.ratio}:1)
               </span>
               <span
                 className={`rounded-md px-2 py-0.5 text-[11px] font-semibold ${
@@ -285,7 +325,7 @@ export function AdminThemeSection({
                     : 'bg-white/90 text-slate-800'
                 }`}
               >
-                Zemin Kontrastı: {groundHeadingContrast.label} ({groundHeadingContrast.ratio}:1)
+                Zemin: {groundHeadingContrast.label} ({groundHeadingContrast.ratio}:1)
               </span>
             </div>
           </div>
@@ -331,6 +371,7 @@ export function AdminThemeSection({
               </p>
             </div>
           </div>
+          </div>
         </div>
 
         {/* Curated 1-Click Presets */}
@@ -350,7 +391,8 @@ export function AdminThemeSection({
               const active =
                 preset.colors.background === siteTheme.background &&
                 preset.colors.card === siteTheme.card &&
-                preset.colors.heading === siteTheme.heading;
+                preset.colors.heading === siteTheme.heading &&
+                preset.colors.navbar === siteTheme.navbar;
               return (
                 <button
                   key={preset.id}
@@ -371,6 +413,11 @@ export function AdminThemeSection({
                     </p>
                   </div>
                   <div className="flex shrink-0 items-center gap-1" aria-hidden="true">
+                    <span
+                      className="h-5 w-5 rounded border border-slate-900/20"
+                      style={{ backgroundColor: preset.colors.navbar }}
+                      title={`Üst Menü: ${preset.colors.navbar}`}
+                    />
                     <span
                       className="h-5 w-5 rounded border border-slate-900/20"
                       style={{ backgroundColor: preset.colors.background }}
@@ -394,8 +441,18 @@ export function AdminThemeSection({
         </div>
       </div>
 
-      {/* Three Individual Color Scale Editors */}
+      {/* Four Individual Color Scale Editors */}
       <div className="space-y-4">
+        <ColorScaleEditorRow
+          slot="navbar"
+          title="Üst Menü (Header) Rengi"
+          description="Sayfanın en üstündeki menü çubuğu (Coğrafya Atlası, Anasayfa, Türkiye, Dünya) arka plan rengini belirler."
+          value={siteTheme.navbar}
+          defaultValue={DEFAULT_SITE_THEME.navbar}
+          scale={NAVBAR_COLOR_SCALE}
+          onChange={(hex) => handleSlotChange('navbar', hex)}
+        />
+
         <ColorScaleEditorRow
           slot="background"
           title="Zemin Rengi"

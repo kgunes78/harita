@@ -41,7 +41,7 @@ export function WorldHubView({
       {/* Top Action Bar for Dünya Coğrafyası */}
       <section
         data-theme-card="true"
-        className="rounded-xl border border-slate-200 bg-white p-6 sm:p-8 dark:border-slate-800 dark:bg-slate-900"
+        className="rounded-xl border-2 border-slate-400/85 bg-white p-6 sm:p-8 shadow-sm dark:border-slate-600 dark:bg-slate-900"
       >
         <div className="flex flex-wrap items-center justify-between gap-6">
           <div>
@@ -102,9 +102,7 @@ export function WorldHubView({
                   </div>
                   <div className="p-5">
                     <div className="flex items-center justify-between gap-2 text-xs text-slate-500 dark:text-slate-400">
-                      <span className={`font-mono font-semibold tabular-nums ${pastel.icon}`}>
-                        0{index + 1} · {mod.gradeTag}
-                      </span>
+                      <span>{mod.gradeTag}</span>
                       <Icon className={`h-4 w-4 shrink-0 ${pastel.icon}`} />
                     </div>
                     <h3 className="mt-2 text-lg font-bold text-slate-900 dark:text-white">

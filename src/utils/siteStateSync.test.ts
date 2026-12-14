@@ -71,6 +71,7 @@ test('sanitizeLiveSiteState validates fields and strips dangerous image URLs', (
     background: '#dfe7e3',
     card: '#ffffff',
     heading: '#0c4a6e',
+    navbar: '#ffffff',
   });
   assert.equal(result.updatedAtIso, '2026-12-12T10:00:00.000Z');
 });

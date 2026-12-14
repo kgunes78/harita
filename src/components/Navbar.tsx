@@ -104,7 +104,10 @@ export function Navbar({
   };
 
   return (
-    <header className="sticky top-0 z-40 border-b border-slate-300/90 bg-white/95 shadow-2xs backdrop-blur-sm dark:border-slate-800 dark:bg-slate-950/95">
+    <header
+      data-theme-navbar="true"
+      className="sticky top-0 z-40 border-b border-slate-300/90 bg-white/95 shadow-2xs backdrop-blur-sm transition-colors dark:border-slate-800 dark:bg-slate-950/95"
+    >
       <div
         ref={navRef}
         className={`mx-auto flex max-w-[1440px] items-center justify-between ${
@@ -479,6 +482,7 @@ export function Navbar({
       {/* Mobile Navigation Drawer */}
       {mobileMenuOpen && (
         <nav
+          data-theme-navbar="true"
           aria-label="Mobil gezinme"
           className="max-h-[calc(100dvh-3.5rem)] overflow-y-auto overscroll-contain border-t border-slate-200 bg-white px-4 py-3 shadow-lg md:hidden dark:border-slate-800 dark:bg-slate-950"
         >

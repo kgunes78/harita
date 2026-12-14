@@ -41,14 +41,14 @@ export function TurkeyHubView({
       {/* Top Action Bar for Türkiye Coğrafyası */}
       <section
         data-theme-card="true"
-        className="rounded-xl border border-slate-200 bg-white p-6 sm:p-8 dark:border-slate-800 dark:bg-slate-900"
+        className="rounded-xl border-2 border-slate-400/85 bg-white p-6 sm:p-8 shadow-sm dark:border-slate-600 dark:bg-slate-900"
       >
         <div className="flex flex-wrap items-center justify-between gap-6">
           <div>
             <p className="text-xs font-semibold tracking-wide text-sky-700 dark:text-sky-400">
               Türkiye Coğrafyası · 10–11. Sınıf · TYT / AYT
             </p>
-            <h1 className="mt-1.5 text-2xl sm:text-3xl font-bold tracking-tight text-slate-900 dark:text-white">
+            <h1 className="text-2xl sm:text-3xl font-bold tracking-tight text-slate-900 dark:text-white">
               Türkiye Coğrafyası Çalışma Merkezi
             </h1>
             <p className="mt-2 max-w-2xl text-sm text-slate-600 dark:text-slate-300">

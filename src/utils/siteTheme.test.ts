@@ -5,6 +5,7 @@ import {
   CARD_COLOR_SCALE,
   DEFAULT_SITE_THEME,
   HEADING_COLOR_SCALE,
+  NAVBAR_COLOR_SCALE,
   SITE_THEME_PRESETS,
   computeContrastRatio,
   countCustomizedThemeSlots,
@@ -40,6 +41,7 @@ test('sanitizeSiteTheme falls back safely per field when invalid values are prov
     background: '#c9cfd5',
     card: DEFAULT_SITE_THEME.card,
     heading: '#0c4a6e',
+    navbar: DEFAULT_SITE_THEME.navbar,
   });
 });
 
@@ -48,6 +50,7 @@ test('parseSiteTheme and serializeSiteTheme round-trip customized colors cleanly
     background: '#dfe7e3',
     card: '#fdfbf7',
     heading: '#065f46',
+    navbar: '#edf6ff',
   };
   const json = serializeSiteTheme(custom);
   assert.deepEqual(parseSiteTheme(json), custom);
@@ -55,7 +58,7 @@ test('parseSiteTheme and serializeSiteTheme round-trip customized colors cleanly
   assert.equal(isDefaultSiteTheme(DEFAULT_SITE_THEME), true);
   assert.equal(isDefaultSiteTheme(custom), false);
   assert.equal(countCustomizedThemeSlots(DEFAULT_SITE_THEME), 0);
-  assert.equal(countCustomizedThemeSlots(custom), 3);
+  assert.equal(countCustomizedThemeSlots(custom), 4);
 });
 
 test('computeContrastRatio and getContrastFeedback report accurate WCAG levels', () => {
@@ -79,6 +82,7 @@ test('all color scales and presets use valid normalized hex values', () => {
     ...BACKGROUND_COLOR_SCALE,
     ...CARD_COLOR_SCALE,
     ...HEADING_COLOR_SCALE,
+    ...NAVBAR_COLOR_SCALE,
   ]) {
     assert.equal(normalizeHexColor(swatch.hex), swatch.hex);
   }

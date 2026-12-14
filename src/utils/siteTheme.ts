@@ -2,6 +2,7 @@ export interface SiteThemeColors {
   background: string;
   card: string;
   heading: string;
+  navbar: string;
 }
 
 export type SiteThemeSlot = keyof SiteThemeColors;
@@ -24,6 +25,7 @@ export const DEFAULT_SITE_THEME: SiteThemeColors = {
   background: '#e0e2e5',
   card: '#ffffff',
   heading: '#0f172a',
+  navbar: '#ffffff',
 };
 
 export const BACKGROUND_COLOR_SCALE: ThemeColorSwatch[] = [
@@ -71,30 +73,45 @@ export const HEADING_COLOR_SCALE: ThemeColorSwatch[] = [
   { hex: '#78350f', name: 'Toprak Kahvesi' },
 ];
 
+export const NAVBAR_COLOR_SCALE: ThemeColorSwatch[] = [
+  { hex: '#ffffff', name: 'Saf Beyaz' },
+  { hex: '#f8fafc', name: 'İnci Beyazı' },
+  { hex: '#eef1f4', name: 'Platin Sis' },
+  { hex: '#dfe3e8', name: 'Açık Antrasit' },
+  { hex: '#fdfbf7', name: 'Fildişi' },
+  { hex: '#f3efe7', name: 'Sıcak Kum' },
+  { hex: '#edf6ff', name: 'Buz Mavisi' },
+  { hex: '#edf9f4', name: 'Nane Beyazı' },
+  { hex: '#f3f1ff', name: 'Lavanta Sisi' },
+  { hex: '#fff6f0', name: 'Şeftali Beyazı' },
+  { hex: '#d6dbe2', name: 'Gümüş Gri' },
+  { hex: '#e4f0fb', name: 'Pastel Gök' },
+];
+
 export const SITE_THEME_PRESETS: SiteThemePreset[] = [
   {
     id: 'platin-klasik',
     name: 'Platin Klasik',
-    description: 'Platin gri zemin, saf beyaz kart, gece laciverti başlık',
-    colors: { background: '#e0e2e5', card: '#ffffff', heading: '#0f172a' },
+    description: 'Platin gri zemin, saf beyaz üst menü ve kart, gece laciverti başlık',
+    colors: { background: '#e0e2e5', card: '#ffffff', heading: '#0f172a', navbar: '#ffffff' },
   },
   {
     id: 'acik-antrasit',
     name: 'Açık Antrasit',
-    description: 'Açık antrasit zemin, saf beyaz kart, koyu antrasit başlık',
-    colors: { background: '#c9cfd5', card: '#ffffff', heading: '#1f2937' },
+    description: 'Açık antrasit zemin, platin sis menü, beyaz kart, koyu antrasit başlık',
+    colors: { background: '#c9cfd5', card: '#ffffff', heading: '#1f2937', navbar: '#eef1f4' },
   },
   {
     id: 'atlas-krem',
     name: 'Atlas Krem',
-    description: 'Sıcak kum zemin, fildişi kart, toprak kahvesi başlık',
-    colors: { background: '#ebe7e0', card: '#fdfbf7', heading: '#78350f' },
+    description: 'Sıcak kum zemin, sıcak kum menü, fildişi kart, toprak kahvesi başlık',
+    colors: { background: '#ebe7e0', card: '#fdfbf7', heading: '#78350f', navbar: '#f3efe7' },
   },
   {
     id: 'okyanus-sisi',
     name: 'Okyanus Sisi',
-    description: 'Gökyüzü sisi zemin, inci beyazı kart, derin okyanus başlık',
-    colors: { background: '#dfe8f2', card: '#f8fafc', heading: '#0c4a6e' },
+    description: 'Gökyüzü sisi zemin, buz mavisi menü, inci kart, derin okyanus başlık',
+    colors: { background: '#dfe8f2', card: '#f8fafc', heading: '#0c4a6e', navbar: '#edf6ff' },
   },
 ];
 
@@ -129,6 +146,7 @@ export function sanitizeSiteTheme(raw: unknown): SiteThemeColors {
     background: normalizeHexColor(obj.background) ?? DEFAULT_SITE_THEME.background,
     card: normalizeHexColor(obj.card) ?? DEFAULT_SITE_THEME.card,
     heading: normalizeHexColor(obj.heading) ?? DEFAULT_SITE_THEME.heading,
+    navbar: normalizeHexColor(obj.navbar) ?? DEFAULT_SITE_THEME.navbar,
   };
 }
 
@@ -150,7 +168,8 @@ export function isDefaultSiteTheme(theme: SiteThemeColors): boolean {
   return (
     clean.background === DEFAULT_SITE_THEME.background &&
     clean.card === DEFAULT_SITE_THEME.card &&
-    clean.heading === DEFAULT_SITE_THEME.heading
+    clean.heading === DEFAULT_SITE_THEME.heading &&
+    clean.navbar === DEFAULT_SITE_THEME.navbar
   );
 }
 
@@ -160,6 +179,7 @@ export function countCustomizedThemeSlots(theme: SiteThemeColors): number {
   if (clean.background !== DEFAULT_SITE_THEME.background) count += 1;
   if (clean.card !== DEFAULT_SITE_THEME.card) count += 1;
   if (clean.heading !== DEFAULT_SITE_THEME.heading) count += 1;
+  if (clean.navbar !== DEFAULT_SITE_THEME.navbar) count += 1;
   return count;
 }
 

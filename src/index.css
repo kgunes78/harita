@@ -11,6 +11,7 @@
   --site-bg: #e0e2e5;
   --site-card-bg: #ffffff;
   --site-heading-color: #0f172a;
+  --site-navbar-bg: #ffffff;
 }
 
 @layer base {
@@ -53,6 +54,10 @@ html:not(.dark) [data-site-ground="true"] {
 
 html:not(.dark) [data-theme-card="true"] {
   background-color: var(--site-card-bg);
+}
+
+html:not(.dark) [data-theme-navbar="true"] {
+  background-color: var(--site-navbar-bg);
 }
 
 html:not(.dark) main :is(h1, h2, h3):not(.text-white):not([data-keep-heading-color="true"]),
