@@ -39,9 +39,9 @@ export function WorldHubView({
   return (
     <div className="mx-auto max-w-[1440px] px-4 py-8 sm:px-6 lg:px-8 space-y-8">
       <section aria-labelledby="world-atlas-heading" className="space-y-6">
-        <div className="flex flex-wrap items-end justify-between gap-4 border-b border-slate-200 pb-4 dark:border-slate-800">
+        <div className="flex flex-wrap items-end justify-between gap-4 border-b border-slate-400/60 pb-4 dark:border-slate-800">
           <div>
-            <p className="text-xs font-semibold text-teal-700 dark:text-teal-400">
+            <p className="text-xs font-semibold text-teal-800 dark:text-teal-400">
               Bölüm 02 · Küresel Coğrafya
             </p>
             <h1
@@ -51,7 +51,7 @@ export function WorldHubView({
               Dünya Coğrafyası Modülleri
             </h1>
           </div>
-          <p className="text-sm text-slate-500 dark:text-slate-400">
+          <p className="text-sm text-slate-700 dark:text-slate-400">
             {worldModules.length} etkileşimli Dünya harita modülü · Harita eşleştirme ve konu kartları
           </p>
         </div>
@@ -64,6 +64,7 @@ export function WorldHubView({
               <button
                 key={mod.id}
                 type="button"
+                data-theme-card="true"
                 onClick={() => onOpenAtlasModule(mod.id)}
                 className="group flex flex-col justify-between overflow-hidden rounded-xl border-2 border-slate-400/85 bg-white text-left shadow-sm transition-all duration-150 hover:border-teal-500 hover:shadow-md focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-teal-600 dark:border-slate-600 dark:bg-slate-900 dark:hover:border-teal-400 cursor-pointer"
               >

@@ -1327,8 +1327,13 @@ export function GameArenaView({
                     <div className="overflow-hidden rounded-xl border border-slate-200 bg-white dark:border-slate-800 dark:bg-slate-900">
                       <figure className="relative h-40 w-full overflow-hidden bg-slate-100 dark:bg-slate-950">
                         <img
-                          src={riverPhoto.src}
+                          src={
+                            riverPhoto.src.startsWith('/assets/landforms/')
+                              ? `${riverPhoto.src}?v=20261214`
+                              : riverPhoto.src
+                          }
                           alt={riverPhoto.alt}
+                          decoding="async"
                           referrerPolicy="no-referrer"
                           className="h-full w-full object-cover"
                         />

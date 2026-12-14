@@ -39,7 +39,10 @@ export function TurkeyHubView({
   return (
     <div className="mx-auto max-w-[1440px] px-4 py-8 sm:px-6 lg:px-8 space-y-10">
       {/* Top Action Bar for Türkiye Coğrafyası */}
-      <section className="rounded-xl border border-slate-200 bg-white p-6 sm:p-8 dark:border-slate-800 dark:bg-slate-900">
+      <section
+        data-theme-card="true"
+        className="rounded-xl border border-slate-200 bg-white p-6 sm:p-8 dark:border-slate-800 dark:bg-slate-900"
+      >
         <div className="flex flex-wrap items-center justify-between gap-6">
           <div>
             <p className="text-xs font-semibold tracking-wide text-sky-700 dark:text-sky-400">
@@ -58,9 +61,9 @@ export function TurkeyHubView({
 
       {/* Section 1: Türkiye Coğrafyası Modülleri */}
       <section aria-labelledby="turkey-atlas-heading" className="space-y-5">
-        <div className="flex flex-wrap items-end justify-between gap-4 border-b border-slate-200 pb-4 dark:border-slate-800">
+        <div className="flex flex-wrap items-end justify-between gap-4 border-b border-slate-400/60 pb-4 dark:border-slate-800">
           <div>
-            <p className="text-xs font-semibold text-sky-700 dark:text-sky-400">
+            <p className="text-xs font-semibold text-sky-800 dark:text-sky-400">
               Bölüm 01 · Ulusal Coğrafya
             </p>
             <h2
@@ -70,7 +73,7 @@ export function TurkeyHubView({
               Türkiye Coğrafyası Modülleri
             </h2>
           </div>
-          <p className="text-sm text-slate-500 dark:text-slate-400">
+          <p className="text-sm text-slate-700 dark:text-slate-400">
             {turkeyModules.length} etkileşimli Türkiye harita modülü · 10–11. Sınıf kazanımları
           </p>
         </div>
@@ -83,6 +86,7 @@ export function TurkeyHubView({
               <button
                 key={mod.id}
                 type="button"
+                data-theme-card="true"
                 onClick={() => onOpenAtlasModule(mod.id)}
                 className="group flex flex-col justify-between overflow-hidden rounded-xl border-2 border-slate-400/85 bg-white text-left shadow-sm transition-all duration-150 hover:border-sky-500 hover:shadow-md focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-sky-600 dark:border-slate-600 dark:bg-slate-900 dark:hover:border-sky-400 cursor-pointer"
               >

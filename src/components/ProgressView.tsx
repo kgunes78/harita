@@ -57,12 +57,12 @@ export function ProgressView({
   return (
     <div className="mx-auto max-w-[1440px] px-4 py-8 sm:px-6 lg:px-8 space-y-8">
       {/* Header */}
-      <div className="flex flex-wrap items-end justify-between gap-4 border-b border-slate-200 pb-5 dark:border-slate-800">
+      <div className="flex flex-wrap items-end justify-between gap-4 border-b border-slate-400/60 pb-5 dark:border-slate-800">
         <div>
           <h1 className="text-2xl sm:text-3xl font-bold tracking-tight text-slate-900 dark:text-slate-50">
             İlerleme ve Puan Tablosu
           </h1>
-          <p className="mt-1.5 text-sm text-slate-600 dark:text-slate-400">
+          <p className="mt-1.5 text-sm text-slate-700 dark:text-slate-400">
             Havza bazlı hakimiyet oranlarınız, oyun rekorlarınız ve tekrar etmeniz gereken akarsular.
           </p>
         </div>

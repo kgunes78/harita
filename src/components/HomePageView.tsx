@@ -72,6 +72,7 @@ export function HomePageView({
         <div
           data-section-key="home:hero-copy"
           data-section-label="Giriş Metin Kartı"
+          data-theme-card="true"
           className="lg:col-span-7 flex flex-col justify-between rounded-xl border border-slate-200 bg-white p-5 sm:p-10 dark:border-slate-800 dark:bg-slate-900"
         >
           <div>
@@ -167,6 +168,7 @@ export function HomePageView({
         <div
           data-section-key="home:turkey-card"
           data-section-label="Türkiye Coğrafyası Bölümü"
+          data-theme-card="true"
           className="flex flex-col overflow-hidden rounded-xl border-2 border-slate-400/85 bg-white shadow-sm dark:border-slate-600 dark:bg-slate-900"
         >
           <button
@@ -190,7 +192,10 @@ export function HomePageView({
               <p className="text-xs font-semibold text-sky-200">
                 Bölüm 01 · Ulusal Coğrafya
               </p>
-              <h2 className="mt-0.5 text-2xl font-bold tracking-tight">
+              <h2
+                data-keep-heading-color="true"
+                className="mt-0.5 text-2xl font-bold tracking-tight text-white"
+              >
                 Türkiye Coğrafyası
               </h2>
             </div>
@@ -228,6 +233,7 @@ export function HomePageView({
         <div
           data-section-key="home:world-card"
           data-section-label="Dünya Coğrafyası Bölümü"
+          data-theme-card="true"
           className="flex flex-col overflow-hidden rounded-xl border-2 border-slate-400/85 bg-white shadow-sm dark:border-slate-600 dark:bg-slate-900"
         >
           <button
@@ -250,7 +256,10 @@ export function HomePageView({
               <p className="text-xs font-semibold text-teal-200">
                 Bölüm 02 · Küresel Coğrafya
               </p>
-              <h2 className="mt-0.5 text-2xl font-bold tracking-tight">
+              <h2
+                data-keep-heading-color="true"
+                className="mt-0.5 text-2xl font-bold tracking-tight text-white"
+              >
                 Dünya Coğrafyası
               </h2>
             </div>

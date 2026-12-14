@@ -75,12 +75,12 @@ export function RiverGuideView({
       data-section-label="Türkiye Akarsu Rehberi"
       className={
         embedded
-          ? 'mx-auto max-w-[1440px] border-t border-slate-200 px-4 pt-8 pb-8 sm:px-6 lg:px-8 space-y-6 dark:border-slate-800'
+          ? 'mx-auto max-w-[1440px] border-t border-slate-400/60 px-4 pt-8 pb-8 sm:px-6 lg:px-8 space-y-6 dark:border-slate-800'
           : 'mx-auto max-w-[1440px] px-4 py-8 sm:px-6 lg:px-8 space-y-6'
       }
     >
       {/* Header */}
-      <div className="flex flex-wrap items-end justify-between gap-4 border-b border-slate-200 pb-5 dark:border-slate-800">
+      <div className="flex flex-wrap items-end justify-between gap-4 border-b border-slate-400/60 pb-5 dark:border-slate-800">
         <div>
           {embedded ? (
             <h2 className="text-xl sm:text-2xl font-bold tracking-tight text-slate-900 dark:text-slate-50">
@@ -91,18 +91,21 @@ export function RiverGuideView({
               Türkiye Akarsu Rehberi ve Karşılaştırma Laboratuvarı
             </h1>
           )}
-          <p className="mt-1.5 text-sm text-slate-600 dark:text-slate-400">
+          <p className="mt-1.5 text-sm text-slate-700 dark:text-slate-400">
             {rivers.length} akarsuyu havza, uzunluk, delta, baraj ve rejim özelliklerine göre filtreleyin;
             en fazla 3 akarsuyu yan yana karşılaştırın.
           </p>
         </div>
-        <p className="font-mono text-xs text-slate-500 tabular-nums dark:text-slate-400">
+        <p className="font-mono text-xs text-slate-700 tabular-nums dark:text-slate-400">
           {filteredRivers.length} / {rivers.length} akarsu listeleniyor
         </p>
       </div>
 
       {/* Filter & Sort Controls */}
-      <div className="flex flex-wrap items-center justify-between gap-4 rounded-xl border border-slate-200 bg-white p-4 dark:border-slate-800 dark:bg-slate-900">
+      <div
+        data-theme-card="true"
+        className="flex flex-wrap items-center justify-between gap-4 rounded-xl border border-slate-200 bg-white p-4 dark:border-slate-800 dark:bg-slate-900"
+      >
         <div className="flex flex-wrap items-center gap-3">
           <div className="relative">
             <Search
@@ -226,9 +229,14 @@ export function RiverGuideView({
                 >
                   <div className="relative h-28 w-full overflow-hidden bg-slate-100 dark:bg-slate-900">
                     <img
-                      src={photo.src}
+                      src={
+                        photo.src.startsWith('/assets/landforms/')
+                          ? `${photo.src}?v=20261214`
+                          : photo.src
+                      }
                       alt={photo.alt}
                       loading="lazy"
+                      decoding="async"
                       referrerPolicy="no-referrer"
                       className="h-full w-full object-cover"
                     />
@@ -339,14 +347,20 @@ export function RiverGuideView({
             return (
               <article
                 key={river.id}
+                data-theme-card="true"
                 className="flex flex-col justify-between overflow-hidden rounded-xl border border-slate-200 bg-white transition-colors hover:border-sky-300 dark:border-slate-800 dark:bg-slate-900 dark:hover:border-sky-700"
               >
                 <div>
                   <div className="relative h-36 w-full overflow-hidden bg-slate-100 dark:bg-slate-950">
                     <img
-                      src={riverPhoto.src}
+                      src={
+                        riverPhoto.src.startsWith('/assets/landforms/')
+                          ? `${riverPhoto.src}?v=20261214`
+                          : riverPhoto.src
+                      }
                       alt={riverPhoto.alt}
                       loading="lazy"
+                      decoding="async"
                       referrerPolicy="no-referrer"
                       className="h-full w-full object-cover"
                     />

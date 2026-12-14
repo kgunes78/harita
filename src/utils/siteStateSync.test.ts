@@ -48,6 +48,11 @@ test('sanitizeLiveSiteState validates fields and strips dangerous image URLs', (
       },
       riverGeometry: {},
       atlasEdits: {},
+      siteTheme: {
+        background: '#DFE7E3',
+        card: 'javascript:alert(1)',
+        heading: '#0C4A6E',
+      },
     },
     '2026-12-12T10:00:00.000Z'
   );
@@ -61,6 +66,11 @@ test('sanitizeLiveSiteState validates fields and strips dangerous image URLs', (
   );
   assert.equal(result.imageOverrides['img::xss'], undefined);
   assert.equal(result.imageOverrides['img::svg'], undefined);
+  assert.deepEqual(result.siteTheme, {
+    background: '#dfe7e3',
+    card: '#ffffff',
+    heading: '#0c4a6e',
+  });
   assert.equal(result.updatedAtIso, '2026-12-12T10:00:00.000Z');
 });
 

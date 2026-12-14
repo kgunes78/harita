@@ -11,6 +11,7 @@ import {
   Lock,
   LogOut,
   Map as MapIcon,
+  Palette,
   Pencil,
   Plus,
   RefreshCw,
@@ -54,8 +55,14 @@ import {
 import { uploadAdminImage } from '../utils/imageUpload';
 import type { LiveSyncPublishResult } from '../utils/siteStateSync';
 import { getPastelButtonClass } from '../utils/pastelButtons';
+import {
+  DEFAULT_SITE_THEME,
+  countCustomizedThemeSlots,
+  type SiteThemeColors,
+} from '../utils/siteTheme';
+import { AdminThemeSection } from './AdminThemeSection';
 
-type AdminSectionTab = 'sayfa' | 'gorseller' | 'harita' | 'yedek' | 'guvenlik';
+type AdminSectionTab = 'sayfa' | 'tema' | 'gorseller' | 'harita' | 'yedek' | 'guvenlik';
 
 interface ManagedCoverSlot {
   key: string;
@@ -93,6 +100,9 @@ interface AdminPanelViewProps {
   hiddenBlocks: HiddenBlockMap;
   imageOverrides: ImageOverrideMap;
   riverGeometry: Record<string, RiverGeometry>;
+  siteTheme?: SiteThemeColors;
+  onUpdateSiteTheme?: (next: SiteThemeColors) => void;
+  onResetSiteTheme?: () => void;
   onStartPageEditOnTab: (tab: PlatformTab) => void;
   onStartPageEditOnModule: (moduleId: AtlasModuleId) => void;
   onOpenMapEditorForModule: (moduleId: AtlasModuleId) => void;
@@ -176,6 +186,9 @@ export function AdminPanelView({
   hiddenBlocks,
   imageOverrides,
   riverGeometry,
+  siteTheme = DEFAULT_SITE_THEME,
+  onUpdateSiteTheme,
+  onResetSiteTheme,
   onStartPageEditOnTab,
   onStartPageEditOnModule,
   onOpenMapEditorForModule,
@@ -614,6 +627,12 @@ export function AdminPanelView({
       badge: textOverrideEntries.length + hiddenEntries.length,
     },
     {
+      id: 'tema',
+      label: 'Renk & Tema',
+      icon: Palette,
+      badge: countCustomizedThemeSlots(siteTheme),
+    },
+    {
       id: 'gorseller',
       label: 'Görseller',
       icon: ImageIcon,
@@ -804,7 +823,7 @@ export function AdminPanelView({
       <div
         role="tablist"
         aria-label="Admin panel sekmeleri"
-        className="flex flex-wrap items-center gap-2 border-b border-slate-200 pb-3 dark:border-slate-800"
+        className="flex flex-wrap items-center gap-2 border-b border-slate-400/60 pb-3 dark:border-slate-800"
       >
         {tabItems.map((tab) => {
           const Icon = tab.icon;
@@ -1985,6 +2004,13 @@ export function AdminPanelView({
             </form>
           )}
         </section>
+      )}
+      {activeTab === 'tema' && onUpdateSiteTheme && onResetSiteTheme && (
+        <AdminThemeSection
+          siteTheme={siteTheme}
+          onUpdateSiteTheme={onUpdateSiteTheme}
+          onResetSiteTheme={onResetSiteTheme}
+        />
       )}
     </div>
   );

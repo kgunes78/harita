@@ -74,7 +74,7 @@ export function LearningPathView({
     return (
       <div className="mx-auto max-w-[1440px] px-4 py-6 sm:px-6 lg:px-8">
         {/* Top Lesson Breadcrumb & Actions */}
-        <div className="mb-6 flex flex-wrap items-center justify-between gap-4 border-b border-slate-200 pb-4 dark:border-slate-800">
+        <div className="mb-6 flex flex-wrap items-center justify-between gap-4 border-b border-slate-400/60 pb-4 dark:border-slate-800">
           <div className="flex items-center gap-4">
             <button
               type="button"
@@ -87,7 +87,7 @@ export function LearningPathView({
               Öğrenme Yoluna Dön
             </button>
             <div>
-              <div className="flex items-center gap-2 text-xs text-slate-500 dark:text-slate-400">
+              <div className="flex items-center gap-2 text-xs text-slate-700 dark:text-slate-400">
                 <span>Ünite {activeUnit.order}</span>
                 <span aria-hidden="true">·</span>
                 <span>{activeUnit.durationMin} dk okuma ve uygulama</span>
@@ -143,8 +143,13 @@ export function LearningPathView({
                     <div className="flex flex-col sm:flex-row">
                       <figure className="relative h-44 w-full shrink-0 overflow-hidden bg-slate-100 sm:h-auto sm:w-48 dark:bg-slate-950">
                         <img
-                          src={riverPhoto.src}
+                          src={
+                            riverPhoto.src.startsWith('/assets/landforms/')
+                              ? `${riverPhoto.src}?v=20261214`
+                              : riverPhoto.src
+                          }
                           alt={riverPhoto.alt}
+                          decoding="async"
                           referrerPolicy="no-referrer"
                           className="h-full w-full object-cover"
                         />

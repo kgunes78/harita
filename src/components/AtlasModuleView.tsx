@@ -784,7 +784,7 @@ export function AtlasModuleView({
               {module.scope === 'turkiye' ? 'Türkiye Sayfasına Dön' : 'Dünya Sayfasına Dön'}
             </button>
 
-            <div className="flex flex-wrap items-center gap-2 text-xs text-slate-500 dark:text-slate-400">
+            <div className="flex flex-wrap items-center gap-2 text-xs text-slate-700 dark:text-slate-400">
               <span>{module.scope === 'turkiye' ? 'Türkiye Coğrafyası' : 'Dünya Coğrafyası'}</span>
               <span aria-hidden="true">·</span>
               <span>{module.gradeTag}</span>
@@ -801,6 +801,7 @@ export function AtlasModuleView({
           <section
             data-section-key={`atlas:${module.id}:header`}
             data-section-label="Konu Başlık Kartı"
+            data-theme-card="true"
             className="rounded-xl border border-slate-200 bg-white px-5 py-4 dark:border-slate-800 dark:bg-slate-900"
           >
             <div className="flex flex-wrap items-center justify-between gap-4">
@@ -1509,10 +1510,11 @@ export function AtlasModuleView({
                               <img
                                 src={
                                   inspectedPhoto.src.startsWith('/assets/landforms/')
-                                    ? `${inspectedPhoto.src}?v=20261212`
+                                    ? `${inspectedPhoto.src}?v=20261214`
                                     : inspectedPhoto.src
                                 }
                                 alt={inspectedPhoto.alt}
+                                decoding="async"
                                 referrerPolicy="no-referrer"
                                 className="aspect-[16/10] w-full object-cover"
                               />
@@ -2407,6 +2409,7 @@ export function AtlasModuleView({
             return (
               <article
                 key={entry.id}
+                data-theme-card="true"
                 className={`overflow-hidden rounded-xl border bg-white transition-colors dark:bg-slate-900 ${
                   isLearned
                     ? 'border-emerald-300 dark:border-emerald-800'
@@ -2417,11 +2420,12 @@ export function AtlasModuleView({
                   <img
                     src={
                       entryPhoto.src.startsWith('/assets/landforms/')
-                        ? `${entryPhoto.src}?v=20261212`
+                        ? `${entryPhoto.src}?v=20261214`
                         : entryPhoto.src
                     }
                     alt={entryPhoto.alt}
                     loading="lazy"
+                    decoding="async"
                     referrerPolicy="no-referrer"
                     className="h-full w-full object-cover"
                   />
@@ -2483,7 +2487,10 @@ export function AtlasModuleView({
       </section>
 
       {/* Quick Switcher to Other Atlas Pages */}
-      <section className="rounded-xl border-2 border-slate-400/85 bg-white p-5 shadow-xs dark:border-slate-600 dark:bg-slate-900">
+      <section
+        data-theme-card="true"
+        className="rounded-xl border-2 border-slate-400/85 bg-white p-5 shadow-xs dark:border-slate-600 dark:bg-slate-900"
+      >
         <div className="mb-3 flex items-center justify-between">
           <h2 className="text-sm font-bold text-slate-900 dark:text-slate-100">
             Diğer Coğrafya Modüllerine Geç

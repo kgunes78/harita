@@ -18,6 +18,10 @@ import {
   type ImageOverrideMap,
   type TextOverrideMap,
 } from './textOverrides';
+import {
+  sanitizeSiteTheme,
+  type SiteThemeColors,
+} from './siteTheme';
 import type { CloudflareAdminEnv } from './cloudflareAdminAuth';
 
 export interface LiveSiteState {
@@ -31,6 +35,7 @@ export interface LiveSiteState {
   riverCatalogOverrides: RiverCatalogOverrides;
   atlasCatalogOverrides: AtlasCatalogOverridesMap;
   customModules: CustomModuleRecord[];
+  siteTheme?: SiteThemeColors;
 }
 
 export interface SiteStateKvNamespace {
@@ -360,7 +365,8 @@ export function sanitizeLiveSiteState(
     'atlasEdits' in obj ||
     'riverCatalogOverrides' in obj ||
     'atlasCatalogOverrides' in obj ||
-    'customModules' in obj;
+    'customModules' in obj ||
+    'siteTheme' in obj;
 
   if (!hasRecognizedField) {
     return null;
@@ -399,6 +405,9 @@ export function sanitizeLiveSiteState(
       ? parseCustomModules(JSON.stringify(obj.customModules))
       : [];
 
+  const siteTheme =
+    obj.siteTheme !== undefined ? sanitizeSiteTheme(obj.siteTheme) : undefined;
+
   const updatedAtIso =
     typeof obj.updatedAtIso === 'string' &&
     !Number.isNaN(Date.parse(obj.updatedAtIso))
@@ -416,6 +425,7 @@ export function sanitizeLiveSiteState(
     riverCatalogOverrides,
     atlasCatalogOverrides,
     customModules,
+    ...(siteTheme ? { siteTheme } : {}),
   };
 }
 

@@ -104,7 +104,7 @@ export function Navbar({
   };
 
   return (
-    <header className="sticky top-0 z-40 border-b border-slate-200/90 bg-white/95 backdrop-blur-sm dark:border-slate-800 dark:bg-slate-950/95">
+    <header className="sticky top-0 z-40 border-b border-slate-300/90 bg-white/95 shadow-2xs backdrop-blur-sm dark:border-slate-800 dark:bg-slate-950/95">
       <div
         ref={navRef}
         className={`mx-auto flex max-w-[1440px] items-center justify-between ${
@@ -116,6 +116,7 @@ export function Navbar({
         {/* Zone 1: Brand Wordmark */}
         <button
           type="button"
+          data-theme-heading="true"
           onClick={() => handleSelectTab('anasayfa')}
           className={`text-left font-bold tracking-tight text-slate-900 transition-colors hover:text-sky-700 focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-sky-600 dark:text-slate-50 dark:hover:text-sky-400 whitespace-nowrap shrink-0 cursor-pointer ${
             isMobileLandscape ? 'text-sm' : 'text-base sm:text-lg'

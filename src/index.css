@@ -7,6 +7,12 @@
   --font-mono: "Tahoma", "Geneva", "DejaVu Sans", ui-sans-serif, system-ui, sans-serif;
 }
 
+:root {
+  --site-bg: #e0e2e5;
+  --site-card-bg: #ffffff;
+  --site-heading-color: #0f172a;
+}
+
 @layer base {
   html,
   body,
@@ -38,6 +44,20 @@
   h1, h2, h3 {
     text-wrap: balance;
   }
+}
+
+html:not(.dark) body,
+html:not(.dark) [data-site-ground="true"] {
+  background-color: var(--site-bg);
+}
+
+html:not(.dark) [data-theme-card="true"] {
+  background-color: var(--site-card-bg);
+}
+
+html:not(.dark) main :is(h1, h2, h3):not(.text-white):not([data-keep-heading-color="true"]),
+html:not(.dark) [data-theme-heading="true"] {
+  color: var(--site-heading-color);
 }
 
 .tabular-nums {

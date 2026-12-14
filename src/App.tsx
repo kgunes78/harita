@@ -126,6 +126,15 @@ import {
   type LiveSyncPublishResult,
 } from './utils/siteStateSync';
 
+import {
+  DEFAULT_SITE_THEME,
+  SITE_THEME_STORAGE_KEY,
+  parseSiteTheme,
+  sanitizeSiteTheme,
+  serializeSiteTheme,
+  type SiteThemeColors,
+} from './utils/siteTheme';
+
 const PUBLISHED_DEFAULTS_VERSION_STORAGE_KEY = 'co-published-defaults-version';
 
 function isValidAtlasModuleId(value: string | null): value is AtlasModuleId {
@@ -263,6 +272,11 @@ export default function App() {
     return parseImageOverrides(
       window.localStorage.getItem(IMAGE_OVERRIDES_STORAGE_KEY)
     );
+  });
+
+  const [siteTheme, setSiteTheme] = useState<SiteThemeColors>(() => {
+    if (typeof window === 'undefined') return { ...DEFAULT_SITE_THEME };
+    return parseSiteTheme(window.localStorage.getItem(SITE_THEME_STORAGE_KEY));
   });
 
   const [soundEnabled, setSoundEnabled] = useState<boolean>(() => {
@@ -612,6 +626,26 @@ export default function App() {
   }, [darkMode]);
 
   useEffect(() => {
+    const clean = sanitizeSiteTheme(siteTheme);
+    const root = document.documentElement;
+    root.style.setProperty('--site-bg', clean.background);
+    root.style.setProperty('--site-card-bg', clean.card);
+    root.style.setProperty('--site-heading-color', clean.heading);
+    const themeMeta = document.querySelector('meta[name="theme-color"]');
+    if (themeMeta) {
+      themeMeta.setAttribute('content', darkMode ? '#020617' : clean.background);
+    }
+    try {
+      window.localStorage.setItem(
+        SITE_THEME_STORAGE_KEY,
+        serializeSiteTheme(clean)
+      );
+    } catch {
+      // Ignore storage quota errors
+    }
+  }, [siteTheme, darkMode]);
+
+  useEffect(() => {
     try {
       window.localStorage.setItem(STORAGE_KEY, JSON.stringify(progress));
     } catch {
@@ -681,6 +715,7 @@ export default function App() {
       riverCatalogOverrides,
       atlasCatalogOverrides,
       customModules,
+      siteTheme,
     };
   }, [
     textOverrides,
@@ -690,6 +725,7 @@ export default function App() {
     riverCatalogOverrides,
     atlasCatalogOverrides,
     customModules,
+    siteTheme,
     atlasEditsDirtyTick,
   ]);
 
@@ -765,6 +801,7 @@ export default function App() {
             riverCatalogOverrides: data.state.riverCatalogOverrides,
             atlasCatalogOverrides: data.state.atlasCatalogOverrides,
             customModules: data.state.customModules,
+            ...(data.state.siteTheme ? { siteTheme: data.state.siteTheme } : {}),
           });
           skipAutoSyncSnapshotRef.current = canonicalSnapshot;
           if (
@@ -904,6 +941,7 @@ export default function App() {
             riverCatalogOverrides: remote.riverCatalogOverrides,
             atlasCatalogOverrides: remote.atlasCatalogOverrides,
             customModules: remote.customModules,
+            ...(remote.siteTheme ? { siteTheme: remote.siteTheme } : {}),
           });
           imageOverridesRef.current = remote.imageOverrides;
           setTextOverrides(remote.textOverrides);
@@ -914,6 +952,9 @@ export default function App() {
           setRiverCatalogOverrides(remote.riverCatalogOverrides);
           setAtlasCatalogOverrides(remote.atlasCatalogOverrides);
           setCustomModules(remote.customModules);
+          if (remote.siteTheme) {
+            setSiteTheme(sanitizeSiteTheme(remote.siteTheme));
+          }
           try {
             window.localStorage.setItem(
               CUSTOM_MAP_STORAGE_KEY,
@@ -1353,10 +1394,11 @@ export default function App() {
       )}
       <div
         ref={shellRef}
+        data-site-ground="true"
         data-mobile-landscape={mobileLandscape.isMobileLandscape ? 'true' : 'false'}
         data-auto-rotated={mobileLandscape.isAutoRotatedLandscape ? 'true' : 'false'}
         style={rotatedShellStyle}
-        className={`flex flex-col bg-slate-50 text-slate-900 dark:bg-slate-950 dark:text-slate-100 ${
+        className={`flex flex-col bg-[#e0e2e5] text-slate-900 dark:bg-slate-950 dark:text-slate-100 ${
           mobileLandscape.isAutoRotatedLandscape ? '' : 'min-h-screen'
         }`}
       >
@@ -1585,6 +1627,9 @@ export default function App() {
                 hiddenBlocks={hiddenBlocks}
                 imageOverrides={imageOverrides}
                 riverGeometry={savedGeometry}
+                siteTheme={siteTheme}
+                onUpdateSiteTheme={(next) => setSiteTheme(sanitizeSiteTheme(next))}
+                onResetSiteTheme={() => setSiteTheme({ ...DEFAULT_SITE_THEME })}
                 onStartPageEditOnTab={handleStartPageEditOnTab}
                 onStartPageEditOnModule={handleStartPageEditOnModule}
                 onOpenMapEditorForModule={handleOpenMapEditorForModule}
@@ -1627,7 +1672,7 @@ export default function App() {
           data-section-label="Alt Bilgi (Footer)"
           className={`${
             mobileLandscape.isMobileLandscape ? 'mt-4' : 'mt-12 pb-16 md:pb-0'
-          } border-t border-slate-200 bg-white dark:border-slate-800 dark:bg-slate-950`}
+          } border-t border-slate-300/90 bg-white dark:border-slate-800 dark:bg-slate-950`}
         >
           <div
             className={`mx-auto flex max-w-[1440px] flex-wrap items-center justify-between gap-3 text-xs text-slate-500 dark:text-slate-400 ${
